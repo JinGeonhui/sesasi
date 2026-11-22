@@ -18,15 +18,19 @@ async function main() {
   const endpoint = `${origin.origin}/functions/v1/discord-command`;
   await rest.patch(Routes.currentApplication(), { body: { interactions_endpoint_url: endpoint } });
   const commands = await rest.get(Routes.applicationGuildCommands(app.id, guild));
-  const existing = commands.find(command => command.name === 'memo') ?? commands.find(command => command.name === '적용') ?? commands.find(command => command.name === '메모동기화');
-  const body = {
-    name: 'memo', description: '입력창에서 메모를 추가합니다.', type: 1,
-    default_member_permissions: '0', dm_permission: false,
-  };
-  const command = existing
-    ? await rest.patch(Routes.applicationGuildCommand(app.id, guild, existing.id), { body })
-    : await rest.post(Routes.applicationGuildCommands(app.id, guild), { body });
+  const registered = [];
+  for (const [name, description] of [['memo', '입력창에서 메모를 추가합니다.'], ['check', '계획 메모를 완료하거나 완료를 해제합니다.'], ['trash', '메모를 선택하고 확인 후 삭제합니다.']]) {
+    const existing = commands.find(command => command.name === name) ?? (name === 'memo' ? commands.find(command => ['적용','메모동기화'].includes(command.name)) : undefined);
+    const body = {
+      name, description, type: 1, default_member_permissions: '0', dm_permission: false,
+      options: name === 'memo' ? [] : [{ type: 3, name: 'date', description: '날짜 YYYY-MM-DD (생략하면 한국 시간 오늘)', required: false, min_length: 10, max_length: 10 }],
+    };
+    const command = existing
+      ? await rest.patch(Routes.applicationGuildCommand(app.id, guild, existing.id), { body })
+      : await rest.post(Routes.applicationGuildCommands(app.id, guild), { body });
+    registered.push({ name: command.name, id: command.id });
+  }
   const updated = await rest.get(Routes.currentApplication());
-  console.log(JSON.stringify({ command: command.name, id: command.id, endpointVerified: updated.interactions_endpoint_url === endpoint }));
+  console.log(JSON.stringify({ commands: registered, endpointVerified: updated.interactions_endpoint_url === endpoint }));
 }
 main().catch(error => { console.error(`Command setup failed (${Number.isInteger(error.status) ? error.status : 'check settings'}).`); process.exitCode = 1; });

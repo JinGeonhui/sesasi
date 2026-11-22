@@ -1,4 +1,5 @@
 import { adminClient, env } from '../_shared/runtime.ts';
+import { createDiscordActions } from '../_shared/discord-actions.ts';
 import { saveDiscordModal } from '../_shared/discord-modal.ts';
 import { handleDiscordSync } from '../_shared/discord-sync-handler.ts';
 import { createDiscordCommandHandler } from '../_shared/discord-command.ts';
@@ -17,5 +18,6 @@ Deno.serve(createDiscordCommandHandler({
   env, waitUntil: task => EdgeRuntime.waitUntil(task),
   claim: id => rpc('sesasi_discord_command_claim', id),
   release: async id => { await rpc('sesasi_discord_command_release', id); },
+  action: createDiscordActions(env, db, flush),
   save: (id, rows) => saveDiscordModal(env, db, flush, id, rows),
 }));

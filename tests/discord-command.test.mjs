@@ -42,7 +42,7 @@ test('verifies real Ed25519 signatures; rejects missing, tampered, and stale req
   assert.deepEqual(await (await handler(await signed({ type: 1, application_id: app }))).json(), { type: 1 });
 });
 test('another user/channel/guild and DMs cannot open or submit a modal', async () => {
-  for (const base of [payload(), submission()]) for (const change of [{ member: { user: { id: 'other' } } }, { channel_id: 'other' }, { guild_id: 'other' }, { guild_id: undefined, member: undefined, user: { id: author } }]) {
+  for (const base of [payload(), submission(), { ...payload(), data: { name: 'check' } }, { ...payload(), data: { name: 'trash' } }, { ...payload(), type: 3, data: { custom_id: 'memoact:pick:11111111-1111-4111-8111-111111111111:0', component_type: 3, values: ['0'] } }]) for (const change of [{ member: { user: { id: 'other' } } }, { channel_id: 'other' }, { guild_id: 'other' }, { guild_id: undefined, member: undefined, user: { id: author } }]) {
     const { handler, tasks, calls } = setup();
     const reply = await (await handler(await signed({ ...base, ...change }))).json();
     assert.equal(reply.type, 4); assert.equal(reply.data.flags, 64);
@@ -147,4 +147,21 @@ test('PostgreSQL command receipts deny browser roles, duplicate requests and con
   assert.equal(await claim('1'), 'acquired'); assert.equal(await claim('1'), 'duplicate'); assert.equal(await claim('2'), 'busy');
   await db.query('select public.sesasi_discord_command_release($1,$2)', [owner,'1']);
   assert.equal(await claim('1'), 'duplicate'); assert.equal(await claim('2'), 'acquired');
+});
+
+test('check and trash route through signed private responses and reuse component messages', async () => {
+  for (const type of [2,3]) {
+    const tasks = [], requests = [], deliveries = [];
+    const handler = createDiscordCommandHandler({ env, waitUntil: task => tasks.push(task), claim: async () => 'acquired', release: async () => {}, save: async () => { throw Error('unexpected'); },
+      action: async request => { requests.push(request); return { content: '선택', components: [{ type: 1, components: [] }], dismiss: false }; },
+      fetchImpl: async (url, init) => { deliveries.push(JSON.parse(init.body)); return new Response(null, { status: 204 }); },
+    });
+    const data = type === 2 ? { name: 'trash' } : { custom_id: 'memoact:pick:11111111-1111-4111-8111-111111111111:0', component_type: 3, values: ['0'] };
+    const response = await (await handler(await signed({ ...payload(), type, data }))).json();
+    assert.deepEqual(response, type === 2 ? { type: 5, data: { flags: 64 } } : { type: 6 });
+    await Promise.all(tasks);
+    assert.equal(requests.length, 1); assert.equal(deliveries.length, 1);
+    assert.deepEqual(deliveries[0].allowed_mentions, { parse: [] });
+    assert.equal(deliveries[0].components.length, 1);
+  }
 });

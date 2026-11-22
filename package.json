@@ -17,7 +17,7 @@
     "supabase:deploy": "supabase functions deploy weather transit discord-sync discord-import discord-command --use-api --yes",
     "test:storage": "node --experimental-strip-types --test tests/login.test.mjs tests/planner-storage.test.mjs",
     "discord:bot": "node --env-file-if-exists=.env.discord-bot.local discord/bot.mjs",
-    "test:discord-import": "node --experimental-strip-types --test tests/discord-import.test.mjs tests/discord-bridge.test.mjs tests/discord-import-db.test.mjs tests/discord-command.test.mjs",
+    "test:discord-import": "node --experimental-strip-types --test tests/discord-import.test.mjs tests/discord-bridge.test.mjs tests/discord-import-db.test.mjs tests/discord-command.test.mjs tests/discord-actions.test.mjs",
     "discord:command": "node --env-file=.env.discord-bot.local discord/register-command.mjs"
   },
   "dependencies": {

@@ -1,5 +1,6 @@
 import { HttpError, type Environment } from './http.ts';
 import { MEMO_MODAL_ID, memoModal, parseMemoModal } from './discord-modal.ts';
+import { parseAction, type ActionRequest, type ActionResult } from './discord-actions.ts';
 import type { MemoInput } from './discord-import.ts';
 
 type ImportHandler = (request: Request) => Promise<Response>;
@@ -73,12 +74,13 @@ type Dependencies = {
   claim: (id: string) => Promise<string>;
   release: (id: string) => Promise<void>;
   save: (id: string, rows: MemoInput[]) => Promise<{ count: number; outputPending: boolean }>;
+  action?: (request: ActionRequest) => Promise<ActionResult>;
   sleep?: (ms: number) => Promise<void>;
   fetchImpl?: typeof fetch;
   now?: () => number;
 };
 
-export function createDiscordCommandHandler({ env, waitUntil, claim, release, save, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), fetchImpl = fetch, now = Date.now }: Dependencies) {
+export function createDiscordCommandHandler({ env, waitUntil, claim, release, save, action, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), fetchImpl = fetch, now = Date.now }: Dependencies) {
   return async (request: Request) => {
     if (request.method !== 'POST') return new Response(null, { status: 405 });
     const signature = request.headers.get('x-signature-ed25519') ?? '', timestamp = request.headers.get('x-signature-timestamp') ?? '';
@@ -98,12 +100,18 @@ export function createDiscordCommandHandler({ env, waitUntil, claim, release, sa
     if (interaction.type === 1) return Response.json({ type: 1 });
     const command = interaction.type === 2 && interaction.data?.name === 'memo';
     const submission = interaction.type === 5 && interaction.data?.custom_id === MEMO_MODAL_ID;
-    if (!command && !submission) return reply('메모를 추가하려면 /memo를 실행해 주세요.');
+    const actionCommand = interaction.type === 2 && ['check', 'trash'].includes(interaction.data?.name);
+    const actionComponent = interaction.type === 3 && typeof interaction.data?.custom_id === 'string' && interaction.data.custom_id.startsWith('memoact:');
+    if (!command && !submission && !actionCommand && !actionComponent) return reply('메모를 추가하려면 /memo를 실행해 주세요.');
     if (interaction.guild_id !== env('DISCORD_GUILD_ID') || interaction.channel_id !== env('DISCORD_CHANNEL_ID') || interaction.member?.user?.id !== env('DISCORD_AUTHOR_ID')) return reply('지정된 메모 채널에서 연결된 본인 계정만 사용할 수 있습니다.');
     if (!snowflake(interaction.id) || typeof interaction.token !== 'string' || !/^[A-Za-z0-9._-]{1,512}$/.test(interaction.token)) return new Response(null, { status: 400 });
     if (command) return Response.json(memoModal(now()));
-    let rows: MemoInput[];
-    try { rows = parseMemoModal(interaction.data.components, env('DISCORD_SYNC_FROM')); }
+    let rows: MemoInput[] = [];
+    let actionRequest: ActionRequest | undefined;
+    if (actionCommand || actionComponent) {
+      try { actionRequest = parseAction(interaction.type, interaction.data, now(), env('DISCORD_SYNC_FROM')); }
+      catch { return reply('날짜는 YYYY-MM-DD 형식으로 입력하고, 선택창이 오래됐다면 /check 또는 /trash를 다시 실행해 주세요.'); }
+    } else try { rows = parseMemoModal(interaction.data.components, env('DISCORD_SYNC_FROM')); }
     catch (error) {
       return reply(error instanceof HttpError && error.code === 'OUTSIDE_SYNC_RANGE'
         ? `${env('DISCORD_SYNC_FROM')} 이후 날짜로 입력해 주세요. /memo로 다시 열 수 있습니다.`
@@ -111,25 +119,37 @@ export function createDiscordCommandHandler({ env, waitUntil, claim, release, sa
     }
     const task = async () => {
       let acquired = false, content: string, dismiss = false;
+      let components: unknown[] = [];
       try {
         const status = await claim(interaction.id);
         if (status === 'duplicate') return;
-        if (status !== 'acquired') content = '다른 메모를 저장 중입니다. 잠시 후 /memo로 다시 추가해 주세요.';
+        if (status !== 'acquired') content = '다른 요청을 처리 중입니다. 잠시 후 명령어를 다시 실행해 주세요.';
         else {
           acquired = true;
-          const result = await save(interaction.id, rows);
-          content = `메모 ${result.count}개를 반영했습니다.`;
-          dismiss = !result.outputPending;
-          if (result.outputPending) content += '\n서사시 저장은 완료했지만 디스코드 목록 갱신이 지연되고 있습니다. 같은 메모를 다시 추가하지 않아도 됩니다.';
+          if (actionRequest) {
+            if (!action) throw new HttpError(503, 'SETUP_REQUIRED');
+            const result = await action(actionRequest);
+            content = result.content; components = result.components; dismiss = result.dismiss;
+          } else {
+            const result = await save(interaction.id, rows);
+            content = `메모 ${result.count}개를 반영했습니다.`;
+            dismiss = !result.outputPending;
+            if (result.outputPending) content += '\n서사시 저장은 완료했지만 디스코드 목록 갱신이 지연되고 있습니다. 같은 메모를 다시 추가하지 않아도 됩니다.';
+          }
         }
       } catch (error) {
-        content = error instanceof HttpError && ['MEMO_CONFLICT', 'RECORD_CONFLICT'].includes(error.code)
+        if (actionRequest) content = error instanceof HttpError && error.code === 'RECORD_CONFLICT'
+          ? '메모가 다른 곳에서 변경되어 처리하지 않았습니다. /check 또는 /trash를 다시 실행해 주세요.'
+          : error instanceof HttpError && ['ACTION_EXPIRED', 'INVALID_ACTION'].includes(error.code)
+            ? '만료됐거나 이미 처리한 선택창입니다. /check 또는 /trash를 다시 실행해 주세요.'
+            : '처리 결과를 확인하지 못했습니다. 서사시의 현재 메모를 확인해 주세요.';
+        else content = error instanceof HttpError && ['MEMO_CONFLICT', 'RECORD_CONFLICT'].includes(error.code)
           ? '기존 메모와 중복되거나 동시에 변경되어 추가하지 못했습니다. 서사시에서 해당 날짜의 메모를 확인해 주세요.'
           : '저장 결과를 확인하지 못했습니다. 서사시에서 메모를 확인한 뒤, 없으면 /memo로 다시 추가해 주세요.';
       } finally { if (acquired) await release(interaction.id).catch(() => {}); }
       const url = `https://discord.com/api/v10/webhooks/${env('DISCORD_APPLICATION_ID')}/${interaction.token}/messages/@original`;
       const response = await fetchImpl(url, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, components, allowed_mentions: { parse: [] } }),
         signal: AbortSignal.timeout(10000), redirect: 'error',
       });
       if (!response.ok) { console.error('Discord command result delivery failed.'); return; }
@@ -140,6 +160,6 @@ export function createDiscordCommandHandler({ env, waitUntil, claim, release, sa
       }
     };
     waitUntil(task().catch(() => { console.error('Discord command failed.'); }));
-    return Response.json({ type: 5, data: { flags: 64 } });
+    return Response.json(actionComponent ? { type: 6 } : { type: 5, data: { flags: 64 } });
   };
 }
