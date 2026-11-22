@@ -19,7 +19,7 @@ async function main() {
   await rest.patch(Routes.currentApplication(), { body: { interactions_endpoint_url: endpoint } });
   const commands = await rest.get(Routes.applicationGuildCommands(app.id, guild));
   const registered = [];
-  for (const [name, description] of [['memo', '입력창에서 메모를 추가합니다.'], ['check', '계획 메모를 완료하거나 완료를 해제합니다.'], ['trash', '메모를 선택하고 확인 후 삭제합니다.']]) {
+  for (const [name, description] of [['memo', '입력창에서 메모를 추가합니다.'], ['check', '미완료 계획 메모를 선택해 완료합니다.'], ['trash', '메모를 선택하고 확인 후 삭제합니다.']]) {
     const existing = commands.find(command => command.name === name) ?? (name === 'memo' ? commands.find(command => ['적용','메모동기화'].includes(command.name)) : undefined);
     const body = {
       name, description, type: 1, default_member_permissions: '0', dm_permission: false,

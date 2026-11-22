@@ -16,7 +16,7 @@ test('action requests use KST today, validate explicit dates and reject forged c
   for (const change of [{ values: ['0','1'] }, { values: ['-1'] }, { values: ['entry-key'] }, { component_type: 2 }, { custom_id: 'invalid' }]) assert.throws(() => parseAction(3, { ...data, ...change }, now));
 });
 test('selection menus paginate beyond 25 records with short, distinct values and bounded labels', () => {
-  const session = { id, mode: 'check', day: '2026-11-22', items: Array.from({ length: 51 }, (_, i) => ({ key: `key-${i}`, title: '가'.repeat(120), category: '작업', planned: true, done: i % 2 === 0 })) };
+  const session = { id, mode: 'check', day: '2026-11-22', items: Array.from({ length: 51 }, (_, i) => ({ key: `key-${i}`, title: '가'.repeat(120), category: '작업', planned: true, done: false })) };
   for (let page = 0; page < 3; page++) {
     const menu = actionMenu(session, page);
     const select = menu.components[0].components[0];
@@ -34,7 +34,7 @@ test('real PostgreSQL: owner isolation, planned-only checks, confirmation, CAS, 
     create schema auth; create schema private; create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     grant usage on schema auth to authenticated;`);
-  for (const name of ['20261119000100_account_records.sql', '20261122000100_discord_actions.sql']) await db.exec(await readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8'));
+  for (const name of ['20261119000100_account_records.sql', '20261122000100_discord_actions.sql', '20261122000200_discord_pending_checks.sql']) await db.exec(await readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8'));
   await db.query('insert into auth.users values ($1),($2)', [owner, other]);
   const todo = (key, extra = {}) => ({ id: key, kind: 'todo', title: key, date: '2026-11-22', memoType: 'planned', done: false, createdOn: '2026-11-21', order: key, ...extra });
   for (const entry of [todo('a'), todo('b', { done: true }), todo('c', { memoType: 'recorded' }), todo('d', { date: '2026-11-23' })]) await db.query('insert into public.sesasi_records(user_id,collection,key,value) values($1,\'entries\',$2,$3)', [owner, entry.id, JSON.stringify(entry)]);
@@ -52,7 +52,7 @@ test('real PostgreSQL: owner isolation, planned-only checks, confirmation, CAS, 
   const record = async key => (await db.query('select value,revision from public.sesasi_records where user_id=$1 and key=$2', [owner,key])).rows[0];
   await db.exec('set role service_role');
   let menu = await open('check'), session = sessionOf(menu);
-  assert.equal(menu.components[0].components[0].options.length, 2);
+  assert.equal(menu.components[0].components[0].options.length, 1);
   const otherRead = await adapter.rpc('sesasi_discord_action_read', { p_user: other, p_session: session });
   assert.equal(otherRead.data, null);
   const otherWrite = await adapter.rpc('sesasi_discord_action_apply', { p_user: other, p_session: session, p_action: 'check', p_index: 0 });
@@ -64,10 +64,16 @@ test('real PostgreSQL: owner isolation, planned-only checks, confirmation, CAS, 
   await db.exec('set role service_role');
   assert.equal((await adapter.rpc('sesasi_discord_action_apply', { p_user: owner, p_session: session, p_action: 'check', p_index: 0 })).data, 'duplicate');
   await assert.rejects(run({ kind: 'pick', session, index: 0 }), /ACTION_EXPIRED/);
-  menu = await open('check'); session = sessionOf(menu);
-  await run({ kind: 'pick', session, index: 0 });
-  await db.exec('reset role'); assert.equal((await record('a')).value.done, false);
+  menu = await open('check');
+  assert.deepEqual(menu.components, []);
+  await db.exec('reset role'); assert.equal((await record('a')).value.done, true);
+  // A pre-upgrade receipt for a completed plan must also fail in the database.
+  const completed = await record('b');
   await db.exec('set role service_role');
+  await adapter.rpc('sesasi_discord_action_create', { p_user: owner, p_session: id, p_mode: 'check', p_day: '2026-11-22', p_items: [{ key: 'b', revision: completed.revision, planned: true, done: true }] });
+  await assert.rejects(run({ kind: 'pick', session: id, index: 0 }), /INVALID_ACTION/);
+  const rejected = await adapter.rpc('sesasi_discord_action_apply', { p_user: owner, p_session: id, p_action: 'check', p_index: 0 });
+  assert.match(rejected.error.message, /INVALID_ACTION/);
   menu = await open('trash'); session = sessionOf(menu);
   assert.equal(menu.components[0].components[0].options.length, 3);
   await assert.rejects(run({ kind: 'trash', session, index: 2 }), /INVALID_ACTION/);
@@ -88,7 +94,7 @@ test('real PostgreSQL: owner isolation, planned-only checks, confirmation, CAS, 
   await assert.rejects(run({ kind: 'trash', session, index: 0 }), /RECORD_CONFLICT/);
   await run({ kind: 'cancel', session, index: 0 });
   await assert.rejects(run({ kind: 'trash', session, index: 0 }), /ACTION_EXPIRED/);
-  menu = await open('check'); session = sessionOf(menu);
+  menu = await open('trash'); session = sessionOf(menu);
   await db.exec('reset role');
   await db.query('update private.sesasi_discord_actions set expires_at=now()-interval \'1 minute\' where id=$1', [session]);
   await db.exec('set role service_role'); await assert.rejects(run({ kind: 'pick', session, index: 0 }), /ACTION_EXPIRED/);
@@ -102,4 +108,23 @@ test('real PostgreSQL: owner isolation, planned-only checks, confirmation, CAS, 
       ['apply', { p_session: session, p_action: 'cancel', p_index: 0 }],
     ]) assert.match((await adapter.rpc(`sesasi_discord_action_${name}`, { p_user: owner, ...args })).error.message, /permission denied/);
   }
+});
+
+test('old check menus hide completed and recorded items while preserving selection IDs; trash shows explicit types', () => {
+  const items = [
+    { title: '계획 A', category: '작업', planned: true, done: false },
+    { title: '완료 B', category: '작업', planned: true, done: true },
+    { title: '기록 C', category: '일상', planned: false, done: false },
+    { title: '계획 D', category: '작업', planned: true, done: false },
+    { title: '옛 기록 E', category: '일상', planned: false, done: true },
+  ];
+  const check = actionMenu({ id, mode: 'check', day: '2026-11-22', items });
+  const options = check.components[0].components[0].options;
+  assert.deepEqual(options.map(x => x.value), ['0', '3']);
+  assert.deepEqual(options.map(x => x.label), ['1. [작업] 계획 A', '2. [작업] 계획 D']);
+  const trash = actionMenu({ id, mode: 'trash', day: '2026-11-22', items }).components[0].components[0].options;
+  assert.deepEqual(trash.map(x => x.value), ['0','1','2','3','4']);
+  assert.deepEqual(trash.map(x => x.label.split(' ')[0]), ['1.','-','-','2.','-']);
+  assert.deepEqual(trash.map(x => x.description), ['미완료 계획','완료한 계획','수행 기록','미완료 계획','수행 기록']);
+  assert.equal(parseAction(2, { name: 'trash' }, now, '2026-11-20').day, '2026-11-22');
 });
