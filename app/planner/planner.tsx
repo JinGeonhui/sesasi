@@ -15,9 +15,10 @@ import { Icon } from "./icons";
 import { DiscordMemoStatus } from "./discord-sync";
 import DeleteMemoDialog from "./delete-memo-dialog";
 import { memoStatus } from "./discord-format";
+import MonthlyReview from "./monthly-review";
 
-type Tab = "overview" | "history" | "categories" | Kind;
-const tabs: Record<Tab, string> = { overview: "홈", event: "캘린더", todo: "할 일", route: "교통 노선", note: "작업 메모", history: "기록", categories: "카테고리 관리" };
+type Tab = "overview" | "history" | "categories" | "monthly" | Kind;
+const tabs: Record<Tab, string> = { overview: "홈", event: "캘린더", todo: "할 일", route: "교통 노선", note: "작업 메모", history: "기록", categories: "카테고리 관리", monthly: "한 달 살이" };
 const tabPaths: Record<Tab, string> = {
   overview: "/planner/",
   event: "/planner/calendar/",
@@ -26,6 +27,7 @@ const tabPaths: Record<Tab, string> = {
   note: "/planner/notes/",
   history: "/planner/settings/history/",
   categories: "/planner/settings/categories/",
+  monthly: "/planner/monthly/",
 };
 function WeekPicker({ day, today, onSelect }: { day: string; today: string; onSelect: (day: string) => void }) {
   const date = localDate(day);
@@ -99,7 +101,7 @@ export default function Planner({ tab }: { tab: Tab }) {
   const routes = entries.filter(e => e.kind === "route").sort((a,b) => a.title.localeCompare(b.title, "ko"));
   const pickedEvents = events.filter(e => onDay(e, day));
   const longEvents = events.filter(e => e.end > e.date);
-  const addKind = tab === "history" || tab === "overview" || tab === "categories" ? null : tab;
+  const addKind = tab === "history" || tab === "overview" || tab === "categories" || tab === "monthly" ? null : tab;
   const edit = (entry: Entry) => setEditor({ kind: entry.kind, entry });
   const todoActions = { edit, toggle, insert: (after: Todo) => setEditor({ kind: "todo", after }),
     remove: (todo: Todo) => { if (snapshot && !savingRef.current) setDeleting({ todo, snapshot }); } };
@@ -118,6 +120,7 @@ export default function Planner({ tab }: { tab: Tab }) {
       <header className="db-heading">
         <div className="db-heading-content">
           <h1 className={overview ? "db-date-heading" : undefined}>{heading}</h1>
+          {tab === "monthly" && <p>얼마나 했는지, 무엇을 쓰고 어떤 날들을 보냈는지.</p>}
           {overview && day && <div className="db-home-date-picker" role="group" aria-label="홈 메모 날짜 선택">
             <button type="button" aria-label="이전 날짜" onClick={() => setDay(dateKey(shift(localDate(day), -1)))}><Icon name="prev"/></button>
             <input type="date" aria-label="메모 날짜" value={day} onChange={e => { if (e.target.value) setDay(e.target.value); }}/>
@@ -152,7 +155,9 @@ export default function Planner({ tab }: { tab: Tab }) {
             <WeatherCard/>
             <nav className="db-shortcuts" aria-label="작업 바로가기">{(["event", "todo", "route", "note"] as const).map(k => <FeatureLink key={k} href={tabPaths[k]}
               icon={k === "event" ? "calendar" : k} title={tabs[k]}
-              description={k === "event" ? `등록한 일정 ${events.length}개` : k === "todo" ? `남은 할 일 ${todos.filter(t => memoStatus(t) === "pending").length}개` : k === "route" ? `저장한 노선 ${routes.length}개` : `작성한 메모 ${notes.length}개`}/>)}</nav>
+              description={k === "event" ? `등록한 일정 ${events.length}개` : k === "todo" ? `남은 할 일 ${todos.filter(t => memoStatus(t) === "pending").length}개` : k === "route" ? `저장한 노선 ${routes.length}개` : `작성한 메모 ${notes.length}개`}/>)}
+              <FeatureLink href={tabPaths.monthly} icon="monthly" title="한 달 살이" description="소비와 작업, 일상의 한 달 돌아보기"/>
+            </nav>
           </aside>}
         </div>}
         {tab === "event" && <><Calendar day={day} today={today} entries={events} onSelect={d => { setDay(d); setEventFilter("선택한 날짜"); }}/><div className="db-segments">{["선택한 날짜", "장기 일정"].map(f => <button key={f} aria-pressed={eventFilter === f} onClick={() => setEventFilter(f)}>{f}</button>)}</div><EventAgenda title={eventFilter === "장기 일정" ? "장기 일정" : "일정"} day={eventFilter === "장기 일정" ? undefined : day} events={eventFilter === "장기 일정" ? longEvents : pickedEvents} edit={edit} add={eventFilter === "장기 일정" ? undefined : () => setEditor({kind: "event"})}/></>}
@@ -163,6 +168,7 @@ export default function Planner({ tab }: { tab: Tab }) {
             onDelete={name => mutate(current => deleteCategory(name, current))}/>
         </>}
         {tab === "todo" && <TodosView items={todos} {...categoryControls} {...todoActions}/>}
+        {tab === "monthly" && <MonthlyReview entries={entries} edit={edit}/>}
         {tab === "route" && <RoutesView routes={routes} edit={edit} mode={routeMode} setMode={setRouteMode}/>}
         {tab === "note" && <section className="db-list-panel" aria-label="작업 기록">{notes.length ? <ul className="db-list">{notes.map(note =>
           <li key={note.id}><button className="db-entry" onClick={() => edit(note)}><strong>{note.title}</strong><small>{note.date}</small>{note.body && <p>{note.body}</p>}</button></li>
