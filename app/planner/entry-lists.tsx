@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { ArrivalInfo } from "./transit-arrivals";
-import { eventHours, todoCategory, type CalendarEvent, type Todo, type TransitRoute } from "./data";
+import { eventHours, todoCategory, type CalendarEvent, type Todo } from "./data";
 import { memoRows, memoStatus } from "./discord-format";
 
 type TodoActions = { edit: (todo: Todo) => void; insert: (todo: Todo) => void; toggle: (todo: Todo) => void; remove: (todo: Todo) => void };
@@ -89,24 +88,5 @@ export function EventAgenda({ title, events, day, edit, add }: {
         </button>
       </li>)}</ul>
     </div>)}
-  </section>;
-}
-
-export function RoutesView({ routes, edit, mode, setMode }: {
-  routes: TransitRoute[]; edit: (route: TransitRoute) => void;
-  mode: string; setMode: (mode: string) => void;
-}) {
-  const shown = routes.filter(r => mode === "전체" || r.mode === mode);
-  return <section aria-label="자주 타는 노선" className="db-list-panel">
-    <div className="db-segments">{["전체", "버스", "지하철"].map(m =>
-      <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m}</button>)}</div>
-    {shown.length ? <><p className="db-route-hint">승하차 지점을 누르면 카카오맵에서 열려요.</p><div className="db-route-grid">{shown.map(route => <article key={route.id} className="db-route-card">
-      <div className="db-section-head"><span className={`db-mode ${route.mode === "버스" ? "bus" : "rail"}`}>{route.mode}</span>
-        <button className="db-text-action" aria-label={`${route.title} 수정`} onClick={() => edit(route)}>수정</button></div>
-      <h2>{route.title}</h2>{route.transit?.cityName && <p className="db-route-alias">{route.transit.cityName}</p>}{route.alias && <p className="db-route-alias">{route.alias}</p>}
-      <dl className="db-stops">{[["승차", route.from], ["하차", route.to]].map(([label, stop]) =>
-        <div key={label}><dt>{label}</dt><dd><a href={`https://map.kakao.com/link/search/${encodeURIComponent(stop)}`} target="_blank" rel="noreferrer" aria-label={`${stop} 카카오맵에서 보기`}>{stop}</a></dd></div>)}</dl>
-      {route.mode === "버스" && route.transit?.cityCode ? <ArrivalInfo city={route.transit.cityCode} node={route.transit.fromId} route={route.transit.routeId}/> : <p className="db-field-hint">{route.mode === "지하철" ? "지하철 실시간 도착 정보는 아직 연결되지 않았어요." : "노선을 다시 선택하면 도착 정보를 확인할 수 있어요."}</p>}
-    </article>)}</div></> : <p className="db-empty">저장한 {mode === "전체" ? "교통" : mode} 노선이 없어요.</p>}
   </section>;
 }

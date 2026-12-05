@@ -28,9 +28,9 @@ export function readWeatherCache(kind: WeatherKind, city: City, storage: Cache |
 }
 
 async function fetchWeather(kind: WeatherKind, city: City, signal: AbortSignal): Promise<WeatherPayload> {
-  const configured = process.env.NEXT_PUBLIC_TRANSIT_API_URL;
+  const configured = process.env.NEXT_PUBLIC_WEATHER_API_URL;
   const local = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const base = configured || (local ? `http://127.0.0.1:${process.env.NEXT_PUBLIC_TRANSIT_PORT || "4191"}` : "");
+  const base = configured || (local ? `http://127.0.0.1:${process.env.NEXT_PUBLIC_WEATHER_PORT || "4191"}` : "");
   const url = base ? `${base.replace(/\/$/, "")}/v1/${kind}?city=${encodeURIComponent(city)}` : weatherURL(kind, city);
   let response: Response;
   try { response = cloudConfigured ? await cloudRequest("weather", { kind, city }, { signal }) : await fetch(url, { signal }); }

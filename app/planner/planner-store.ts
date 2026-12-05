@@ -1,13 +1,15 @@
 import { importLegacyPlanner } from './legacy-import.ts';
 import { importRecords, listRecords, saveRecord, type StoredRecord } from './record-store.ts';
 import { resolveCategory } from './categories.ts';
-import { todoCategory, uncategorized, type Entry } from './data.ts';
+import { isPlannerEntry, todoCategory, uncategorized, type Entry } from './data.ts';
 
 export type PlannerSnapshot = { entries: Entry[]; catalog: Map<string, string>; records: StoredRecord<Entry>[]; categories: StoredRecord<string>[] };
 export async function loadPlanner(): Promise<PlannerSnapshot> {
   await importLegacyPlanner();
   await importRecords('categories', ['업무', '개인', '공부'].map(key => ({ key, value: 'legacy' })));
-  const [records, categories] = await Promise.all([listRecords<Entry>('entries'), listRecords<string>('categories')]);
+  const [stored, categories] = await Promise.all([listRecords<unknown>('entries'), listRecords<string>('categories')]);
+  // Retired entry types stay in account storage without appearing in the planner.
+  const records = stored.filter((row): row is StoredRecord<Entry> => row.value === null || isPlannerEntry(row.value));
   const catalog = new Map(categories.filter(row => row.value && row.value !== 'deleted').map(row => [row.key, row.value!]));
   const entries = records.flatMap(row => row.value ? [row.value.kind === 'todo' ? resolveCategory(row.value, catalog) : row.value] : []);
   return { entries, catalog, records, categories };

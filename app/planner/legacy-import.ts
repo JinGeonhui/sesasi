@@ -16,7 +16,8 @@ export async function importLegacyPlanner() {
   const preferences = captured.filter(item => ['sesasi.weather.city', 'sesasi.weather.metrics.v1'].includes(item.key));
   // Parse before writing anything. Corrupt data stays available for recovery.
   const parsed = entries.map(item => {
-    const value = JSON.parse(item.value) as Entry;
+    // Preserve retired records during the one-time import, too.
+    const value = JSON.parse(item.value) as Entry | { id: string; title: string; kind: 'route' };
     if (!value || typeof value.id !== 'string' || !['event', 'todo', 'route', 'note'].includes(value.kind) || typeof value.title !== 'string') throw new Error('이전 기록의 형식을 확인하지 못했어요. 기존 데이터는 보존했습니다.');
     return { key: value.id, value };
   });

@@ -5,25 +5,26 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "next build",
-    "transit:server": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.transit.local transit/server.mjs",
-    "test:transit": "node --experimental-strip-types --test tests/transit.test.mjs",
     "discord:server": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.discord.local discord/server.mjs",
     "test:discord": "node --experimental-strip-types --test tests/discord.test.mjs",
     "test:weather": "node --experimental-strip-types --test tests/weather.test.mjs",
+    "test:assistant": "node --experimental-strip-types --test tests/home-assistant.test.mjs",
     "start": "next start",
     "lint": "eslint",
     "test:cloud": "node --experimental-strip-types --test tests/cloud.test.mjs",
-    "check:cloud": "deno check supabase/functions/weather/index.ts supabase/functions/transit/index.ts supabase/functions/discord-sync/index.ts supabase/functions/discord-import/index.ts supabase/functions/discord-command/index.ts",
-    "supabase:deploy": "supabase functions deploy weather transit discord-sync discord-import discord-command --use-api --yes",
+    "check:cloud": "deno check supabase/functions/weather/index.ts supabase/functions/discord-sync/index.ts supabase/functions/discord-import/index.ts supabase/functions/discord-command/index.ts",
+    "supabase:deploy": "supabase functions deploy weather discord-sync discord-import discord-command --use-api --yes",
     "test:storage": "node --experimental-strip-types --test tests/login.test.mjs tests/planner-storage.test.mjs",
     "test:monthly": "node --experimental-strip-types --test tests/monthly-summary.test.mjs",
     "discord:bot": "node --env-file-if-exists=.env.discord-bot.local discord/bot.mjs",
     "test:discord-import": "node --experimental-strip-types --test tests/discord-import.test.mjs tests/discord-bridge.test.mjs tests/discord-import-db.test.mjs tests/discord-command.test.mjs tests/discord-actions.test.mjs",
-    "discord:command": "node --env-file=.env.discord-bot.local discord/register-command.mjs"
+    "discord:command": "node --env-file=.env.discord-bot.local discord/register-command.mjs",
+    "weather:server": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.weather.local weather/server.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
     "discord.js": "^14.28.1",
+    "lucide-react": "0.475.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

@@ -1,17 +1,18 @@
-import type { TransitSelection } from "./transit";
-
-export type Kind = "event" | "todo" | "route" | "note";
+export type Kind = "event" | "todo" | "note";
 type Base = { id: string; title: string };
 export type Entry = Base & (
   | { kind: "event"; date: string; end: string; time: string; endTime?: string }
   | { kind: "todo"; date: string; done: boolean; category?: string; categoryVersion?: string; order?: string; inserted?: boolean; createdOn?: string; memoType?: "planned" | "recorded" }
-  | { kind: "route"; mode: "버스" | "지하철"; from: string; to: string; alias?: string; transit?: TransitSelection }
   | { kind: "note"; date: string; body: string }
 );
 
 export type Todo = Extract<Entry, { kind: "todo" }>;
 export type CalendarEvent = Extract<Entry, { kind: "event" }>;
-export type TransitRoute = Extract<Entry, { kind: "route" }>;
+export function isPlannerEntry(value: unknown): value is Entry {
+  return Boolean(value && typeof value === "object" && "id" in value && typeof value.id === "string"
+    && "title" in value && typeof value.title === "string"
+    && "kind" in value && ["event", "todo", "note"].includes(String(value.kind)));
+}
 
 export const uncategorized = "미분류";
 export function todoCategory(todo: Todo) {
@@ -40,7 +41,7 @@ export function eventHours(event: CalendarEvent, day?: string) {
   return "종일";
 }
 
-export const kindNames = { event: "일정", todo: "할 일", route: "교통 노선", note: "작업 메모" };
+export const kindNames = { event: "일정", todo: "할 일", note: "작업 메모" };
 export function dateKey(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }

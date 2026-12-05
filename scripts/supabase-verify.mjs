@@ -17,13 +17,11 @@ assert.equal(unauthorized.status, 401);
 const results = await Promise.all([
   ['weather', { kind: 'weather', city: '광주' }],
   ['weather', { kind: 'air', city: '광주' }],
-  ['transit', { path: 'cities' }],
   ['discord-sync', {}],
 ].map(async ([name, query]) => {
   const response = await get(name, query), body = await response.json();
   const result = { function: name, kind: query.kind, status: response.status, region: response.headers.get('x-sb-edge-region') };
   if (response.ok && name === 'weather') { assert.ok(body.body?.current?.time); result.time = body.body.current.time; }
-  else if (response.ok && name === 'transit') { assert.ok(Array.isArray(body.items)); result.items = body.items.length; }
   else if (response.ok) { assert.equal(body.service, 'sesasi-discord'); result.configured = body.configured; }
   else result.code = body.code ?? body.message;
   return result;

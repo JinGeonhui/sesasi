@@ -38,6 +38,16 @@ function fixture(values = {}) {
   return storage;
 }
 const memo = { id: 'memo1', kind: 'todo', date: '2026-11-19', title: 'preserved memo', done: false, category: '업무' };
+test('retired routes do not block memo loading and remain untouched in account storage', async () => {
+  const retired = { id: 'retired', kind: 'route', title: '이전 노선', mode: '버스', from: 'A', to: 'B' };
+  fixture({ 'sesasi.planner.v1.memo1': JSON.stringify(memo), 'sesasi.planner.v1.retired': JSON.stringify(retired) });
+  const snapshot = await loadPlanner();
+  assert.deepEqual(snapshot.entries.map(item => item.id), ['memo1']);
+  assert.deepEqual(snapshot.records.map(row => row.key), ['memo1']);
+  await saveEntry({ ...memo, title: '수정한 메모' }, false, false, snapshot);
+  assert.deepEqual(records.get('entries').get('retired'), { key: 'retired', value: retired, revision: 1 });
+  assert.deepEqual((await loadPlanner()).entries.map(item => item.title), ['수정한 메모']);
+});
 test('failed migration keeps every legacy record; successful retry imports and clears only migrated keys', async () => {
   const raw = JSON.stringify(memo);
   const local = fixture({ 'sesasi.planner.v1.memo1': raw, 'sesasi.weather.city': '서울', 'sesasi.cloud.auth.v1': 'session-placeholder' });

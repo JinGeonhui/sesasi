@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { dateKey, localDate, shift, kindNames, newTodoOrder, todoOrder, todoCategory, uncategorized, type Todo, type Entry, type Kind } from "./data";
 import { Icon } from "./icons";
-import RouteEditor from "./route-editor";
 import { memoCreatedOn, memoDay, memoType, type MemoType } from "./discord-format";
 
 type Props = {
@@ -13,17 +12,11 @@ type Props = {
   after?: Todo;
   categories: string[];
   selectedCategory: string | null;
-  routeMode: "버스" | "지하철";
   onClose: () => void;
   onChange: (entry: Entry, remove?: boolean, customCategory?: boolean) => Promise<void>;
 };
 
-export default function EntryEditor(props: Props) {
-  if (props.kind === "route") return <RouteEditor entry={props.entry?.kind === "route" ? props.entry : undefined} initialMode={props.routeMode} onClose={props.onClose} onChange={props.onChange}/>;
-  return <GeneralEntryEditor {...props}/>;
-}
-
-function GeneralEntryEditor({ kind, kindLabel, day, longTerm, entry, after, categories, selectedCategory, onClose, onChange }: Props) {
+export default function EntryEditor({ kind, kindLabel, day, longTerm, entry, after, categories, selectedCategory, onClose, onChange }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(entry && "date" in entry ? entry.date : day);
   const event = entry?.kind === "event" ? entry : undefined;
@@ -97,8 +90,8 @@ function GeneralEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
     <form onSubmit={submit}><fieldset disabled={busy} className="db-saving-fields">
       {after && <p className="db-field-hint">‘{after.title}’ 다음에 추가해요.</p>}
       <label>제목<input name="title" required maxLength={120} autoFocus defaultValue={entry?.title} placeholder="제목 입력"/></label>
-      {kind !== "route" && <div className="db-fields"><label>{kind === "event" ? "시작일" : "날짜"}<input type="date" required readOnly={Boolean(after)} value={date} onChange={e => { setDate(e.target.value); if (end === date || end < minEnd(e.target.value)) setEnd(minEnd(e.target.value)); }}/></label>
-        {kind === "event" && <label>종료일<input type="date" required value={end} min={minEnd(date)} onChange={e => setEnd(e.target.value)}/></label>}</div>}
+      <div className="db-fields"><label>{kind === "event" ? "시작일" : "날짜"}<input type="date" required readOnly={Boolean(after)} value={date} onChange={e => { setDate(e.target.value); if (end === date || end < minEnd(e.target.value)) setEnd(minEnd(e.target.value)); }}/></label>
+        {kind === "event" && <label>종료일<input type="date" required value={end} min={minEnd(date)} onChange={e => setEnd(e.target.value)}/></label>}</div>
       {kind === "event" && <>
         <label className="db-all-day"><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)}/>하루 종일</label>
         {!allDay && <div className="db-fields"><label>시작 시간<input type="time" name="startTime" required defaultValue={event?.time || "09:00"}/></label>

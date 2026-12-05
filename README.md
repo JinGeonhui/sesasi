@@ -1,9 +1,9 @@
 # 🎞️ 세사시 (Sesasi) — 나를 이루는 순간들
 
 > **필름 다이얼로 과거의 기억을 서사처럼 탐색하고, 일상의 작업과 기록을 관리하는 개인용 웹앱**  
-> 사진 한 장씩 위아래로 넘어가는 아날로그 필름 UI의 **서사 아카이브(`/film/`)**와 날씨·교통·디스코드 연동이 통합된 **작업 플래너(`/planner/`)**를 하나로 결합했습니다.
+> 사진 한 장씩 위아래로 넘어가는 아날로그 필름 UI의 **서사 아카이브(`/film/`)**와 날씨·디스코드 연동이 통합된 **작업 플래너(`/planner/`)**를 하나로 결합했습니다.
 
-🔗 **[서비스 바로가기 (Vercel 배포 URL)](https://your-sesasi-app.vercel.app)** · 📄 **[교통 API 설정 가이드](transit/README.md)** · 💬 **[디스코드 연동 가이드](discord/README.md)**
+🔗 **[서비스 바로가기 (Vercel 배포 URL)](https://your-sesasi-app.vercel.app)** · 💬 **[디스코드 연동 가이드](discord/README.md)**
 
 ---
 
@@ -14,7 +14,7 @@
 | 서사 아카이브 (`/film/`) | 작업 페이지 (`/planner/`) |
 | :---: | :---: |
 | <img src="docs/images/film-preview.gif" width="420" alt="필름 다이얼 및 상세 서사 화면" /> | <img src="docs/images/planner-preview.gif" width="420" alt="플래너 홈 및 날씨·메모 화면" /> |
-| 필름 다이얼 탐색 및 비대칭 아트 상세 뷰 | 날짜별 메모, 날씨·대기질, 교통 노선 통합 관리 |
+| 필름 다이얼 탐색 및 비대칭 아트 상세 뷰 | 날짜별 메모와 날씨·대기질 통합 관리 |
 
 ---
 
@@ -36,7 +36,6 @@ Artroom 스타일의 밝은 톤과 6px 모서리, 최소 44px 터치 타겟을 �
 | **캘린더** | `/planner/calendar/` | 종일/시간 지정 일정 관리 및 여러 날에 걸친 장기 일정 조회 |
 | **할 일** | `/planner/todos/` | 전체 날짜 할 일 조회, 카테고리별 필터링 및 항목 중간 끼워 넣기 |
 | **한 달 살이** | `/planner/monthly/` | 카테고리별 한 일의 비율, 소비 합계·작업량, 날짜별 월간 회고 |
-| **교통 노선** | `/planner/routes/` | TAGO 기반 버스·지하철 노선 및 승하차 정류장 즐겨찾기, 카카오맵 연동 |
 | **작업 메모** | `/planner/notes/` | 날짜별 자유 형식 작업 노트 기록 |
 | **설정 / 기록** | `/planner/settings/` | 비밀번호 변경, 카테고리 관리(`/categories/`), 주간·날짜별 통합 기록 조회(`/history/`) |
 
@@ -53,8 +52,8 @@ Artroom 스타일의 밝은 톤과 6px 모서리, 최소 44px 터치 타겟을 �
 
 * **Frontend:** Next.js (Static Export `out/`), React, TypeScript, Vanilla CSS (`globals.css`, `planner.css`)
 * **Backend & Database:** Supabase (Auth, PostgreSQL, Row Level Security, TypeScript Edge Functions)
-* **External APIs:** Open-Meteo (날씨 및 CAMS 대기질), TAGO (국토교통부 대중교통 정보), Discord Webhooks & Interactions
-* **Deployment & Dev:** Vercel (정적 웹 호스팅), Node.js 로컬 프록시 서버 (교통 `4191`, 디스코드 `4192`)
+* **External APIs:** Open-Meteo (날씨 및 CAMS 대기질), Discord Webhooks & Interactions
+* **Deployment & Dev:** Vercel (정적 웹 호스팅), Node.js 로컬 프록시 서버 (날씨 `4191`, 디스코드 `4192`)
 
 ---
 
@@ -62,7 +61,7 @@ Artroom 스타일의 밝은 톤과 6px 모서리, 최소 44px 터치 타겟을 �
 
 ### 1. Supabase Edge Function 리전 분리 및 장애 복원력
 * 데이터베이스는 서울 리전에 위치하지만, 배포 검증 과정에서 서울 리전 → Open-Meteo API 간 반복적인 응답 지연이 확인되었습니다.
-* 이를 해결하기 위해 `weather` Edge Function만 **`x-region: eu-central-1`(프랑크푸르트)**으로 분리 배포하고, `transit`과 `discord-sync`는 인접 리전에 배치했습니다.
+* 이를 해결하기 위해 `weather` Edge Function만 **`x-region: eu-central-1`(프랑크푸르트)**으로 분리 배포하고, `discord-sync`는 인접 리전에 배치했습니다.
 * 날씨·대기질 조회는 독립 실행 및 30초 타임아웃을 적용하며, 실패 시 `5초 → 15초 → 1분 → 이후 5분` 간격으로 자동 백오프 재시도합니다. 정상 응답은 15분마다 갱신하며, 장애 시에도 기준 시각으로부터 최대 6시간 동안 마지막 정상 캐시를 유지합니다.
 
 ### 2. 정적 배포(Static Export) 환경의 단일 소유자 보안 및 동시성 제어
@@ -71,7 +70,7 @@ Artroom 스타일의 밝은 톤과 6px 모서리, 최소 44px 터치 타겟을 �
 
 ### 3. 클라우드 / 로컬 하이브리드 실행 모드
 * `.env.local`에 Supabase 공개 키가 설정되어 있으면 클라우드 Edge Functions와 직접 통신합니다.
-* Supabase 설정이 없는 환경에서 `npm run dev`를 실행하면 프론트엔드(`3000`)와 함께 로컬 교통 조회 서버(`4191`) 및 디스코드 연결 서버(`4192`)가 자동으로 동시 실행되며, 종료 시 함께 정리됩니다.
+* Supabase 설정이 없는 환경에서 `npm run dev`를 실행하면 프론트엔드(`3000`)와 함께 로컬 날씨 조회 서버(`4191`) 및 디스코드 연결 서버(`4192`)가 자동으로 동시 실행되며, 종료 시 함께 정리됩니다.
 
 ---
 
@@ -86,7 +85,7 @@ npm run dev
 ```
 * 브라우저에서 `http://localhost:3000`으로 접속합니다.
 * **로컬 단독 모드 사용 시** (Supabase 미연결):
-  * 교통 API 키는 `.env.transit.local`에 설정합니다.
+  * 날씨는 별도 API 키 없이 동작합니다. 선택 설정은 `.env.weather.local`의 `WEATHER_PORT=4191`, `WEATHER_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000`을 사용합니다. 날씨 서버만 실행하려면 `npm run weather:server`를 사용합니다. 별도 서버 주소는 `NEXT_PUBLIC_WEATHER_API_URL`로 지정합니다.
   * 디스코드 연동은 `.env.discord.local`에 아래 값을 추가해 사용합니다.
     ```dotenv
     DISCORD_WEBHOOK_URL="여기에 개인 채널의 웹후크 URL"
@@ -106,7 +105,6 @@ npm run dev
    ```dotenv
    SESASI_OWNER_EMAIL=YOUR_EMAIL
    SESASI_ALLOWED_ORIGINS=http://localhost:3000,[http://127.0.0.1:3000](http://127.0.0.1:3000)
-   TAGO_SERVICE_KEY=YOUR_TAGO_KEY
    DISCORD_WEBHOOK_URL=YOUR_DISCORD_WEBHOOK
    DISCORD_SYNC_FROM=2026-11-19
    ```
@@ -144,7 +142,7 @@ sesasi/
 │   │   └── planner.css          # 데이북 스타일 시스템 (.daybook)
 │   └── globals.css              # 반응형 필름·다이얼 및 상세 아트 레이아웃
 ├── supabase/
-│   ├── functions/               # Edge Functions (weather, transit, discord-sync)
+│   ├── functions/               # Edge Functions (weather, discord-sync, discord-import, discord-command)
 │   └── migrations/              # PostgreSQL 스키마 및 RLS 정책
 ├── scripts/                     # Supabase 초기 설정 및 검증 보조 스크립트
 ├── tests/                       # 클라우드·DB 권한 및 동시성 검증 SQL

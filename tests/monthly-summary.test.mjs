@@ -78,7 +78,6 @@ test('month boundaries include overlapping events once, excluding midnight endin
     { kind: 'event', id: 'ended', title: '이전 일정', date: '2026-11-30', end: '2026-12-01', time: '10:00', endTime: '00:00' },
     { kind: 'event', id: 'later', title: '다음 달', date: '2027-01-01', end: '2027-01-02', time: '' },
     { kind: 'note', id: 'note', title: '작업 회고', date: '2026-12-31', body: '내용' },
-    { kind: 'route', id: 'route', title: '집', mode: '버스', from: 'A', to: 'B' },
   ], '2026-12');
   assert.deepEqual(summary.scenes.map(scene => [scene.date, scene.items.map(item => item.id)]), [['2026-12-01', ['trip']], ['2026-12-31', ['note']]]);
   assert.equal(summary.activeDays, 0);

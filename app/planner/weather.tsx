@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { usePreference } from "./preferences";
+import { useHomeWeather } from "./home-weather";
 import { useWeatherMetrics, weatherMetrics, weatherViews, type WeatherMetric, type WeatherView } from "./weather-preferences";
 import { cities, condition, dustLevel, weatherTime, type City } from "./weather-data";
 import { getServerWeather, weatherResource, type WeatherSnapshot } from "./weather-resource";
@@ -24,10 +24,8 @@ function readingTime(time: string) { return `${time.slice(5, 7)}/${time.slice(8,
 
 export default function WeatherCard() {
   const { selected, view, selectView, error: metricsError, disabled: metricsDisabled } = useWeatherMetrics();
-  const cityPreference = usePreference("sesasi.weather.city", "광주");
-  const city = (Object.hasOwn(cities, cityPreference.value) ? cityPreference.value : "광주") as City;
-  const weatherFeed = weatherResource("weather", city), airFeed = weatherResource("air", city);
-  const weather = useSyncExternalStore(weatherFeed.subscribe, weatherFeed.getSnapshot, getServerWeather);
+  const { cityPreference, city, weatherFeed, weather } = useHomeWeather();
+  const airFeed = weatherResource("air", city);
   const air = useSyncExternalStore(airFeed.subscribe, airFeed.getSnapshot, getServerWeather);
   const w = weather.data && "temp" in weather.data ? weather.data : null;
   const a = air.data && "coarse" in air.data ? air.data : null;

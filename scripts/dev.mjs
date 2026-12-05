@@ -11,14 +11,14 @@ async function configuration(name) {
 }
 const cloudConfig = await configuration("../.env.local");
 const cloudEnabled = Boolean((process.env.NEXT_PUBLIC_SUPABASE_URL || cloudConfig.NEXT_PUBLIC_SUPABASE_URL) && (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || cloudConfig.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY));
-const transitConfig = await configuration("../.env.transit.local");
+const weatherConfig = await configuration("../.env.weather.local");
 const discordConfig = await configuration("../.env.discord.local");
-const transitPort = process.env.TRANSIT_PORT ?? transitConfig.TRANSIT_PORT ?? "4191";
+const weatherPort = process.env.WEATHER_PORT ?? weatherConfig.WEATHER_PORT ?? "4191";
 const discordPort = process.env.DISCORD_PORT ?? discordConfig.DISCORD_PORT ?? "4192";
 const services = [
-  { name: "교통 조회", port: transitPort, envFile: ".env.transit.local", script: "transit/server.mjs",
-    origin: (process.env.TRANSIT_ALLOWED_ORIGINS ?? transitConfig.TRANSIT_ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0].trim(),
-    matches: body => typeof body.ready === "boolean" },
+  { name: "날씨 조회", port: weatherPort, envFile: ".env.weather.local", script: "weather/server.mjs",
+    origin: (process.env.WEATHER_ALLOWED_ORIGINS ?? weatherConfig.WEATHER_ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0].trim(),
+    matches: body => body.service === "sesasi-weather" },
   { name: "디스코드 연결", port: discordPort, envFile: ".env.discord.local", script: "discord/server.mjs",
     origin: (process.env.DISCORD_ALLOWED_ORIGINS ?? discordConfig.DISCORD_ALLOWED_ORIGINS ?? "http://localhost:3000").split(",")[0].trim(),
     matches: body => body.service === "sesasi-discord" },
@@ -63,7 +63,7 @@ try {
   }
   if (!stopping) {
     const web = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", ...process.argv.slice(2)], {
-      cwd: root, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_DISCORD_PORT: discordPort, NEXT_PUBLIC_TRANSIT_PORT: transitPort },
+      cwd: root, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_DISCORD_PORT: discordPort, NEXT_PUBLIC_WEATHER_PORT: weatherPort },
     });
     children.push(web);
     web.on("error", () => stop(1));

@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { createWeatherResource, readWeatherCache, weatherCacheKey, WeatherRequestError } from '../app/planner/weather-resource.ts';
 import { parseWeather, freshness, maxAge } from '../app/planner/weather-data.ts';
-import { createWeatherProvider } from '../transit/weather.mjs';
-import { createTransitServer } from '../transit/server.mjs';
+import { createWeatherProvider } from '../supabase/functions/_shared/weather-provider.ts';
+import { createWeatherServer } from '../weather/server.mjs';
 
 const start = Date.parse('2026-11-18T19:15:00+09:00');
 const raw = { current: { time: '2026-11-18T19:15', temperature_2m: 8.6, weather_code: 1, relative_humidity_2m: 93 } };
@@ -154,14 +154,18 @@ test('서버가 30초 후 명시적인 timeout을 반환하고 실패를 캐시�
   assert.equal((await provider.read('weather', '광주')).body.current.temperature_2m, 8.6);
 });
 
-test('날씨 경로는 교통 키 없이 동작하고 CORS·입력·요청 제한을 처리한다', async t => {
+test('날씨 전용 서버는 키 없이 동작하고 CORS·입력·요청 제한을 처리한다', async t => {
   let limited = false;
   const provider = createWeatherProvider(async () => limited ? new Response('', { status: 429, headers: { 'Retry-After': '120' } }) : Response.json(raw), () => start);
-  const server = createTransitServer({ allowedOrigins: ['http://localhost:3000'] }, { ready: false }, provider);
+  const server = createWeatherServer({ allowedOrigins: ['http://localhost:3000'] }, provider);
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
   const request = (path, origin = 'http://localhost:3000') => fetch(`http://127.0.0.1:${server.address().port}${path}`, { headers: { Origin: origin } });
   const good = await request('/v1/weather?city=광주');
+  assert.deepEqual(await (await request('/v1/status')).json(), { service: 'sesasi-weather', ready: true });
+  for (const path of ['/v1/cities', '/v1/buses', '/v1/stops', '/v1/rail', '/v1/stations', '/v1/connections', '/v1/arrivals', '/v1/station-arrivals']) {
+    assert.equal((await request(path)).status, 404, `${path} is no longer exposed`);
+  }
   assert.equal(good.status, 200);
   assert.equal((await good.json()).body.current.temperature_2m, 8.6);
   assert.equal(good.headers.get('access-control-allow-origin'), 'http://localhost:3000');

@@ -1,0 +1,44 @@
+import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+import { createWeatherProvider, WeatherProviderError } from "../supabase/functions/_shared/weather-provider.ts";
+
+export function createWeatherServer({ allowedOrigins = [] } = {}, weather = createWeatherProvider()) {
+  const origins = new Set(allowedOrigins);
+  let active = 0;
+  const server = createServer(async (req, res) => {
+    const origin = req.headers.origin;
+    const allowed = typeof origin === "string" && origins.has(origin);
+    const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", Vary: "Origin" };
+    if (allowed) Object.assign(headers, { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, OPTIONS" });
+    const send = (status, body) => { res.writeHead(status, headers); res.end(JSON.stringify(body)); };
+    if (!allowed) return send(403, { code: "ORIGIN_DENIED" });
+    if (req.method === "OPTIONS") return send(204, {});
+    if (req.method !== "GET") return send(405, { code: "METHOD_NOT_ALLOWED" });
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname === "/v1/status") return send(200, { service: "sesasi-weather", ready: true });
+    if (!["/v1/weather", "/v1/air"].includes(url.pathname)) return send(404, { code: "NOT_FOUND" });
+    if ([...url.searchParams.keys()].some(key => key !== "city") || url.searchParams.getAll("city").length !== 1) return send(400, { code: "INVALID_REQUEST" });
+    if (active >= 8) return send(429, { code: "BUSY" });
+    active++;
+    try { send(200, await weather.read(url.pathname.slice(4), url.searchParams.get("city"))); }
+    catch (error) {
+      const code = error instanceof WeatherProviderError ? error.code : "WEATHER_UNAVAILABLE";
+      if (error.retryAfter) headers["Retry-After"] = String(error.retryAfter);
+      headers["Access-Control-Expose-Headers"] = "Retry-After";
+      send(code === "INVALID_REQUEST" ? 400 : code === "WEATHER_RATE_LIMITED" ? 429 : code === "WEATHER_TIMEOUT" ? 504 : 502, { code });
+    } finally { active--; }
+  });
+  server.requestTimeout = 30000;
+  server.headersTimeout = 10000;
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const server = createWeatherServer({
+    allowedOrigins: (process.env.WEATHER_ALLOWED_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000").split(",").map(value => value.trim()).filter(Boolean),
+  });
+  server.listen(Number(process.env.WEATHER_PORT ?? 4191), "127.0.0.1", () => {
+    console.log(`Weather API listening on 127.0.0.1:${server.address().port}.`);
+  });
+}
