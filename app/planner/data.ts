@@ -3,7 +3,7 @@ type Base = { id: string; title: string };
 export type Entry = Base & (
   | { kind: "event"; date: string; end: string; time: string; endTime?: string }
   | { kind: "todo"; date: string; done: boolean; category?: string; categoryVersion?: string; order?: string; inserted?: boolean; createdOn?: string; memoType?: "planned" | "recorded" }
-  | { kind: "note"; date: string; body: string }
+  | WorkNote
 );
 
 export type Todo = Extract<Entry, { kind: "todo" }>;
@@ -60,3 +60,4 @@ export function onDay(entry: Entry, day: string) {
 export function formatDay(day: string, options: Intl.DateTimeFormatOptions) {
   return localDate(day).toLocaleDateString("ko-KR", options);
 }
+import type { WorkNote } from '../../supabase/functions/_shared/work-note-model.ts';

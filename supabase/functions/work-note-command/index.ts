@@ -1,0 +1,10 @@
+import { adminClient, env as baseEnv } from '../_shared/runtime.ts';
+import { workNoteEnvironment } from '../_shared/work-note-env.ts';
+import { createWorkNotes } from '../_shared/work-note-service.ts';
+import { createWorkNoteCommands } from '../_shared/work-note-command.ts';
+import { signedNoteHandler } from '../_shared/work-note-signature.ts';
+import { NOTE_BUCKET } from '../_shared/work-note-model.ts';
+declare const EdgeRuntime:{waitUntil(task:Promise<unknown>):void};
+const db=adminClient(),env=workNoteEnvironment(baseEnv);
+const notes=createWorkNotes(env,db,db.storage.from(NOTE_BUCKET));
+Deno.serve(signedNoteHandler(env,createWorkNoteCommands({env,notes,waitUntil:task=>EdgeRuntime.waitUntil(task)})));

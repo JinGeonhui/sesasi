@@ -2,6 +2,7 @@ import { importLegacyPlanner } from './legacy-import.ts';
 import { importRecords, listRecords, saveRecord, type StoredRecord } from './record-store.ts';
 import { resolveCategory } from './categories.ts';
 import { isPlannerEntry, todoCategory, uncategorized, type Entry } from './data.ts';
+import { saveWorkNote } from './work-notes-client.ts';
 
 export type PlannerSnapshot = { entries: Entry[]; catalog: Map<string, string>; records: StoredRecord<Entry>[]; categories: StoredRecord<string>[] };
 export async function loadPlanner(): Promise<PlannerSnapshot> {
@@ -28,6 +29,11 @@ export async function deleteCategory(name: string, snapshot: PlannerSnapshot) {
   await saveRecord('categories', name, 'deleted', row.revision);
 }
 export async function saveEntry(entry: Entry, remove: boolean, customCategory: boolean, snapshot: PlannerSnapshot) {
+  if (entry.kind === 'note') {
+    await saveWorkNote(entry, snapshot.records.find(row => row.key === entry.id)?.revision ?? 0, remove);
+    window.dispatchEvent(new Event('sesasi-planner-change'));
+    return;
+  }
   if (!remove && entry.kind === 'todo') {
     const name = todoCategory(entry);
     if (name !== uncategorized) {

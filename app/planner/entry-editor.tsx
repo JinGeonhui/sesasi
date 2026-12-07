@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { dateKey, localDate, shift, kindNames, newTodoOrder, todoOrder, todoCategory, uncategorized, type Todo, type Entry, type Kind } from "./data";
 import { Icon } from "./icons";
 import { memoCreatedOn, memoDay, memoType, type MemoType } from "./discord-format";
+import WorkNoteEditor from './work-note-editor';
 
 type Props = {
   kind: Kind;
@@ -16,7 +17,11 @@ type Props = {
   onChange: (entry: Entry, remove?: boolean, customCategory?: boolean) => Promise<void>;
 };
 
-export default function EntryEditor({ kind, kindLabel, day, longTerm, entry, after, categories, selectedCategory, onClose, onChange }: Props) {
+export default function EntryEditor(props: Props) {
+  if (props.kind === 'note') return <WorkNoteEditor note={props.entry?.kind === 'note' ? props.entry : undefined} onClose={props.onClose} onSave={props.onChange} />;
+  return <PlannerEntryEditor {...props} />;
+}
+function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, categories, selectedCategory, onClose, onChange }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(entry && "date" in entry ? entry.date : day);
   const event = entry?.kind === "event" ? entry : undefined;

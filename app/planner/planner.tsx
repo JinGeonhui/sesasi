@@ -8,6 +8,7 @@ import Calendar, { weekdays } from "./calendar";
 import { compareTodos, todoCategory, uncategorized, type Todo, dateKey, formatDay, kindNames, localDate, onDay, shift, type Entry, type Kind } from "./data";
 import { EventAgenda, TodoList, TodosView } from "./entry-lists";
 import EntryEditor from "./entry-editor";
+import WorkNotesView from './work-notes-view';
 import WeatherCard from "./weather";
 import PlannerNavigation from "./navigation";
 import { Icon } from "./icons";
@@ -157,9 +158,7 @@ export default function Planner({ tab }: { tab: Tab }) {
         </>}
         {tab === "todo" && <TodosView items={todos} {...categoryControls} {...todoActions}/>}
         {tab === "monthly" && <MonthlyReview entries={entries} edit={edit}/>}
-        {tab === "note" && <section className="db-list-panel" aria-label="작업 기록">{notes.length ? <ul className="db-list">{notes.map(note =>
-          <li key={note.id}><button className="db-entry" onClick={() => edit(note)}><strong>{note.title}</strong><small>{note.date}</small>{note.body && <p>{note.body}</p>}</button></li>
-        )}</ul> : <p className="db-empty">첫 작업 메모를 남겨 보세요.</p>}</section>}
+        {tab === "note" && <WorkNotesView notes={notes} edit={edit} />}
       </>}
     </main>
     {deleting && <DeleteMemoDialog todo={deleting.todo} onClose={() => setDeleting(null)} onDelete={async () => {
