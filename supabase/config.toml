@@ -47,3 +47,8 @@ entrypoint = "./functions/work-notes/index.ts"
 verify_jwt = false
 import_map = "./functions/deno.json"
 entrypoint = "./functions/work-note-command/index.ts"
+
+[functions.data-archive]
+verify_jwt = true
+import_map = "./functions/deno.json"
+entrypoint = "./functions/data-archive/index.ts"

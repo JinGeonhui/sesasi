@@ -115,7 +115,7 @@ export function createDiscordCommandHandler({ env, waitUntil, claim, release, sa
     catch (error) {
       return reply(error instanceof HttpError && error.code === 'OUTSIDE_SYNC_RANGE'
         ? `${env('DISCORD_SYNC_FROM')} 이후 날짜로 입력해 주세요. /memo로 다시 열 수 있습니다.`
-        : '저장하지 못했습니다. 날짜와 각 줄의 형식을 확인해 주세요: - [카테고리] 내용 또는 1. [카테고리] 내용 (본문 120자 이하). /memo로 다시 열 수 있습니다.');
+        : '저장하지 못했습니다. 날짜와 각 줄의 형식을 확인해 주세요: - 내용 또는 1. 내용 (본문 120자 이하). [카테고리]는 내용 앞에 선택해서 붙일 수 있습니다. /memo로 다시 열 수 있습니다.');
     }
     const task = async () => {
       let acquired = false, content: string, dismiss = false;

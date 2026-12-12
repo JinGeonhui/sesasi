@@ -1,0 +1,53 @@
+import type { CharacterId } from './character-state';
+
+const label = {
+  '--character-ink': '#302b3c',
+  '--character-muted': '#756780',
+  '--character-soft': '#f4f0f8',
+  '--character-canvas': '#f3f1f7',
+  '--character-line': '#e8e1ee',
+  '--character-accent': '#8a70a2',
+  '--character-action': '#76588e',
+  '--character-accent-soft': '#eee6f5',
+  '--character-pressed': '#624675',
+  '--character-hover': '#e4d7ee',
+  '--character-active': '#d7c5e5',
+  '--character-scene-start': '#f1edf6',
+  '--character-scene-end': '#f6f7f8',
+  '--character-glow': '#c6b3d94d',
+  '--character-panel': '#faf7fd',
+  '--character-selection': '#9d7cb8',
+  '--character-nav': '#faf8fdf5',
+  '--character-shadow': '#5b42690a',
+  '--character-overlay': '#23152f66',
+  '--character-overlay-shadow': '#23152f33',
+  '--character-bubble-muted': '#d6cfdf',
+};
+
+// Each new character supplies a complete palette; text remains darker than surfaces.
+export const characterThemes: Record<CharacterId, Record<keyof typeof label, string>> = {
+  label,
+  smokey: {
+    '--character-ink': '#343638',
+    '--character-muted': '#686b6e',
+    '--character-soft': '#f4f5f5',
+    '--character-canvas': '#eef0f1',
+    '--character-line': '#dce0e2',
+    '--character-accent': '#7b8085',
+    '--character-action': '#5e6469',
+    '--character-accent-soft': '#e6e9eb',
+    '--character-pressed': '#484e53',
+    '--character-hover': '#dce1e4',
+    '--character-active': '#cfd5d9',
+    '--character-scene-start': '#edf0f2',
+    '--character-scene-end': '#fafbfb',
+    '--character-glow': '#c9ced466',
+    '--character-panel': '#f7f8f9',
+    '--character-selection': '#929aa1',
+    '--character-nav': '#f7f8f9f5',
+    '--character-shadow': '#31363b0a',
+    '--character-overlay': '#20252966',
+    '--character-overlay-shadow': '#20252933',
+    '--character-bubble-muted': '#d7dade',
+  },
+};

@@ -1,16 +1,16 @@
 .db-review { display: grid; gap: 38px; }
-.db-review-intro { padding: clamp(20px, 3vw, 32px); border-radius: var(--panel-radius); background: #f3f6fb; }
+.db-review-intro { padding: clamp(20px, 3vw, 32px); border-radius: var(--panel-radius); background: var(--soft); }
 .db-review-month-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .db-review-eyebrow { color: var(--action); font-size: 12px; font-weight: 600; letter-spacing: .035em; }
 .db-review-month-row h2 { font-size: clamp(25px, 3vw, 34px); font-weight: 700; letter-spacing: -.04em; }
 .db-review-month-picker { display: flex; align-items: center; gap: 2px; max-width: 100%; flex-wrap: wrap; }
 .db-review-month-picker button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: var(--radius); }
-.db-review-month-picker input { width: 150px; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid #d6dfea; border-radius: var(--radius); background: var(--surface); }
-.daybook .db-review-lead { margin-top: 18px; color: #4f5d71; font-size: 16px; line-height: 1.85; }
+.db-review-month-picker input { width: 150px; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.daybook .db-review-lead { margin-top: 18px; color: var(--muted); font-size: 16px; line-height: 1.85; }
 .db-review-lead strong { color: var(--ink); font-weight: 650; }
-.db-review-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 28px; padding-top: 22px; border-top: 1px solid #dce3ee; }
+.db-review-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
 .db-review-stats > div { min-width: 0; }
-.db-review-stats > div > span { font-size: 13px; color: #4f5d71; }
+.db-review-stats > div > span { font-size: 13px; color: var(--muted); }
 .db-review-stats strong { display: block; margin-top: 5px; font-size: clamp(23px, 2.7vw, 30px); font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .db-review-stats small { padding-left: 4px; font-size: 14px; color: var(--muted); font-weight: 400; }
 .daybook .db-review-stats p { margin-top: 7px; font-size: 12px; color: var(--muted); }
@@ -24,8 +24,8 @@
 .db-review-category-heading > span { flex: none; color: var(--muted); font-size: 12px; }
 .db-review-category-heading strong { color: var(--ink); font-size: 15px; }
 .db-review-category-heading b { display: inline-block; min-width: 42px; text-align: right; color: var(--action); font-weight: 600; }
-.db-review-progress { height: 8px; overflow: hidden; margin-block: 10px 8px; border-radius: 8px; background: #e9edf3; }
-.db-review-progress > span { display: block; height: 100%; border-radius: inherit; background: #477dd0; }
+.db-review-progress { height: 8px; overflow: hidden; margin-block: 10px 8px; border-radius: 8px; background: var(--accent-soft); }
+.db-review-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--action); }
 .db-review-focus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .db-review-focus-card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: var(--panel-radius); }
 .db-review-focus-card select { min-height: 44px; max-width: 150px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; background: var(--surface); }
@@ -48,7 +48,7 @@
 .db-review-day h3 small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400; }
 .db-review-day ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .db-review-scene { display: grid; gap: 3px; width: 100%; min-height: 54px; padding: 6px 10px; text-align: left; border-radius: var(--radius); overflow-wrap: anywhere; }
-.db-review-tag { color: #4c6384; }
+.db-review-tag { color: var(--action); }
 .db-review-completed { text-decoration: line-through; color: var(--muted); }
 .db-review-note-body { white-space: pre-wrap; color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 @media (hover: hover) {

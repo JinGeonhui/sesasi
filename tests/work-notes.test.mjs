@@ -1,3 +1,4 @@
+import { createDataArchive } from '../supabase/functions/_shared/data-archive.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -26,7 +27,7 @@ async function harness(t) {
     create table storage.objects(bucket_id text,name text); alter table storage.objects enable row level security;
     grant usage on schema storage to authenticated; grant select on storage.objects to authenticated;
     create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1,'/') $$;`);
-  for (const name of ['20261118000100_discord_state.sql','20261119000100_account_records.sql','20261119000200_discord_records_access.sql','20261207000100_work_notes.sql']) await db.exec(await readFile(new URL(`../supabase/migrations/${name}`,import.meta.url),'utf8'));
+  for (const name of ['20261118000100_discord_state.sql','20261119000100_account_records.sql','20261119000200_discord_records_access.sql','20261120000100_discord_import.sql','20261122000100_discord_actions.sql','20261207000100_work_notes.sql','20261212000100_notes_archive.sql']) await db.exec(await readFile(new URL(`../supabase/migrations/${name}`,import.meta.url),'utf8'));
   await db.query('insert into auth.users(id) values ($1),($2)',[owner,other]);
   await db.exec('set role service_role');
   const adapter = { rpc: async (name,args) => {
@@ -201,4 +202,98 @@ test('new app credentials never fall back to the daily bot; signatures bind the 
   assert.equal((await request({application_id:author,type:2})).status,403);
   assert.equal((await request({application_id:bot,type:2},true)).status,401);
   assert.equal(called,0);
+});
+
+test('new web notes preserve exact creation time; independent threads and reply links never move Discord posts',async t=>{
+ const h=await harness(t),first=crypto.randomUUID(),second=crypto.randomUUID();
+ await h.notes.save({id:first,revision:0,body:'늦게 작성한 긴 메모',images:[]});
+ const created=(await h.notes.list()).records.find(r=>r.key===first).value.createdAt;
+ assert.ok(Number.isFinite(Date.parse(created)));
+ await h.notes.save({id:first,revision:1,body:'수정한 긴 메모',images:[]});
+ assert.equal((await h.notes.list()).records.find(r=>r.key===first).value.createdAt,created);
+ const before=h.calls.length;
+ let graph=await h.notes.graph({type:'thread',id:'topic-one',name:'주말 개발'},0);
+ graph=await h.notes.graph({type:'thread',id:'topic-two',name:'자료'},graph.revision);
+ graph=await h.notes.graph({type:'membership',note:first,threads:['topic-one','topic-two']},graph.revision);
+ assert.equal(h.calls.length,before);
+ assert.equal(graph.threads.filter(t=>t.members.includes(first)).length,2);
+ await assert.rejects(h.notes.graph({type:'delete-thread',id:'topic-one'},0),/NOTE_CONFLICT/);
+ await h.notes.save({id:second,revision:0,body:'이어진 내용',images:[],threadIds:['topic-one'],replyTo:first,graphRevision:graph.revision});
+ graph=(await h.notes.list()).graph;
+ assert.deepEqual(graph.edges.map(e=>[e.from,e.to,e.kind]),[[first,second,'reply']]);
+ await assert.rejects(h.notes.graph({type:'connect',from:second,to:first,kind:'reply'},graph.revision),/NOTE_GRAPH/);
+ graph=await h.notes.graph({type:'position',thread:'topic-one',note:first,x:130,y:77},graph.revision);
+ assert.deepEqual((await h.notes.list()).graph.threads[0].positions[first],{x:130,y:77});
+ await h.notes.graph({type:'delete-thread',id:'topic-one'},graph.revision);
+ assert.equal((await h.notes.list()).records.filter(r=>r.value).length,2);
+ assert.equal((await h.notes.list()).graph.edges.length,1);
+});
+
+test('archive CAS prevents data loss; successful purge detaches Discord, clears source copies and preserves shared images',async t=>{
+ const h=await harness(t),archive=createDataArchive(h.adapter,owner);
+ const m=source(undefined,{attachments:[{id:'1',filename:'원본.png',size:png.length,content_type:'image/png',url:'https://cdn.discordapp.com/attachments/1/2/image.png'}]});
+ const first=await h.notes.importSource(await h.candidate(m));
+ const row=(await h.notes.list()).records.find(r=>r.key===first.id),image=row.value.images[0];
+ const second=crypto.randomUUID();await h.notes.save({id:second,revision:0,body:'같은 이미지를 쓰는 메모',images:[image]});
+ const select={scopes:['notes'],from:'2025-01-01',to:'2025-01-01',thread:'',includeRelated:false};
+ const before=await archive.prepare(select);
+ await h.notes.save({id:first.id,revision:1,body:'내보낸 후 수정',images:[image]});
+ await assert.rejects(archive.purge(before.data.id,before.hash),/ARCHIVE_CONFLICT/);
+ assert.equal((await h.notes.list()).records.filter(r=>r.value).length,2);
+ const prepared=await archive.prepare(select),calls=h.calls.length;
+ const purge=await archive.purge(prepared.data.id,prepared.hash);
+ assert.equal(h.calls.length,calls,'Archiving never deletes Discord messages');
+ assert.equal(h.messages.size,2);
+ const state=await h.notes.store.read();
+ assert.equal(state.records.find(r=>r.key===first.id).value,null);
+ assert.equal(state.state.links[first.id].source,undefined);
+ assert.equal(state.state.links[first.id].archived,true);
+ assert.deepEqual(await h.notes.purgeAssets(purge.paths),{freed:0,pending:0});
+ assert.equal(h.files.size,1,'Another note still owns the image');
+ assert.equal((await archive.purge(prepared.data.id,prepared.hash)).already,true);
+ await assert.rejects(h.notes.save({id:first.id,revision:2,body:'stale',images:[]}),/NOTE_CONFLICT/);
+ const all=await archive.prepare({...select,from:'',to:''});
+ const final=await archive.purge(all.data.id,all.hash);
+ assert.deepEqual(await h.notes.purgeAssets(final.paths),{freed:png.length,pending:0});
+ assert.equal(h.files.size,0);
+});
+
+test('archive retains settings, reparents remaining stories, fences other users and all selected revisions atomically',async t=>{
+ const h=await harness(t),archive=createDataArchive(h.adapter,owner);
+ await h.db.exec('reset role');
+ const put=async(collection,key,value)=>h.db.query('insert into public.sesasi_records(user_id,collection,key,value) values($1,$2,$3,$4)',[owner,collection,key,JSON.stringify(value)]);
+ await put('entries','calendar',{id:'calendar',kind:'event',title:'기간 일정',date:'2026-12-01',end:'2026-12-20',time:'',endTime:''});
+ await put('entries','memo',{id:'memo',kind:'todo',title:'계획',date:'2026-12-10',memoType:'planned',done:false});
+ await put('preferences','sesasi.character.v1','{"character":"smokey","enabled":false}');
+ await put('archive','stories',[{id:'parent',title:'부모',date:'2026-12-10',body:'parent',images:[],parentId:null},{id:'child',title:'자식',date:'2026-12-20',body:'child',images:[],parentId:'parent'}]);
+ await h.db.query('insert into private.sesasi_discord(user_id,state) values($1,$2)',[owner,JSON.stringify({desired:{'2026-12-10':['계획']},messages:{'2026-12-10':[{id:'discord',hash:'old'}]}})]);
+ const selection={scopes:['calendar','memos','stories'],from:'2026-12-10',to:'2026-12-10',thread:'',includeRelated:false};
+ const prepared=await archive.prepare(selection);assert.equal(prepared.count,3);
+ await assert.rejects(createDataArchive(h.adapter,other).purge(prepared.data.id,prepared.hash),/ARCHIVE_CONFLICT/);
+ await h.db.query("update public.sesasi_records set revision=revision+1 where key='memo'");
+ await assert.rejects(archive.purge(prepared.data.id,prepared.hash),/ARCHIVE_CONFLICT/);
+ assert.ok((await h.db.query("select value from public.sesasi_records where key='calendar'")).rows[0].value);
+ const latest=await archive.prepare(selection);await archive.purge(latest.data.id,latest.hash);
+ const stories=(await h.db.query("select value from public.sesasi_records where key='stories'")).rows[0].value;
+ assert.equal(stories.length,1);assert.equal(stories[0].id,'child');assert.equal(stories[0].parentId,null);
+ assert.ok((await h.db.query("select value from public.sesasi_records where collection='preferences'")).rows[0].value);
+ const discord=(await h.db.query('select state from private.sesasi_discord')).rows[0].state;assert.deepEqual(discord.messages,{});assert.deepEqual(discord.desired,{});
+ await h.db.exec('reset role; set role authenticated;');
+ await assert.rejects(archive.prepare(selection),/ARCHIVE_STORAGE/);
+});
+
+test('pending Discord deliveries can be exported but cannot be purged; graph membership changes preserve saved positions',async t=>{
+ const h=await harness(t),archive=createDataArchive(h.adapter,owner);h.faults.post=403;
+ const a=crypto.randomUUID(),b=crypto.randomUUID();await h.notes.save({id:a,revision:0,body:'전송을 기다리는 메모',images:[]});
+ const selection={scopes:['notes'],from:'',to:'',thread:'',includeRelated:false};
+ const backup=await archive.prepare(selection);assert.equal(backup.pendingNotes,1);assert.equal(backup.count,1);
+ await assert.rejects(archive.purge(backup.data.id,backup.hash),/ARCHIVE_PENDING/);
+ h.faults.post=0;await h.notes.retry(a);
+ let graph=await h.notes.graph({type:'thread',id:'stable',name:'위치 유지'},0);
+ graph=await h.notes.graph({type:'membership',note:a,threads:['stable']},graph.revision);
+ graph=await h.notes.graph({type:'position',thread:'stable',note:a,x:440,y:130},graph.revision);
+ await h.notes.save({id:b,revision:0,body:'새 메모',images:[],threadIds:['stable'],graphRevision:graph.revision});
+ graph=(await h.notes.list()).graph;
+ assert.deepEqual(graph.threads[0].positions[a],{x:440,y:130});
+ assert.ok(graph.threads[0].positions[b].y>=350);
 });

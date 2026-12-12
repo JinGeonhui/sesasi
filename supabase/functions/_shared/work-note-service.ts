@@ -1,6 +1,7 @@
 import { HttpError, type Environment } from './http.ts';
 import { NOTE_IMAGE_BYTES, NOTE_STORAGE_BYTES, imageMime, hashBytes, validateNote, noteTitle, noteId, type WorkNote, type NoteImage, type NoteRecord } from './work-note-model.ts';
 import { createNoteDiscord, checkSource, sourceFingerprint, type NoteCandidate } from './work-note-discord.ts';
+import { initialGraph, applyGraphAction, pruneGraph, type GraphAction } from './note-graph.ts';
 import { createNoteStore, type NoteDatabase, type NoteStorage, type NoteSnapshot } from './work-note-store.ts';
 
 async function readBytes(response:Response, max:number) {
@@ -107,9 +108,17 @@ export function createWorkNotes(env:Environment,db:NoteDatabase,storage:NoteStor
   async function list(){
     if(!owner)throw new HttpError(503,'NOTES_SETUP');
     const {state,records}=await store.read();
-    return {configured:discord.configured,records,groups:state.groups,status:Object.entries(state.links).map(([id,l])=>({id,pending:l.pending,error:l.error,deleted:records.find(r=>r.key===id)?.value===null,url:l.message?`https://discord.com/channels/${discord.guildId}/${l.channel}/${l.message}`:null})),storageUsed:Object.values(state.assets).reduce((n,a)=>n+a.size,0)};
+    return {configured:discord.configured,records,groups:state.groups,graph:state.graph??initialGraph(records.flatMap(r=>r.value?[r.value]:[])),status:Object.entries(state.links).map(([id,l])=>({id,pending:l.pending,error:l.error,deleted:records.find(r=>r.key===id)?.value===null,url:l.message?`https://discord.com/channels/${discord.guildId}/${l.channel}/${l.message}`:null})),storageUsed:Object.values(state.assets).reduce((n,a)=>n+a.size,0)};
   }
-  async function save(input:{id:string;body:string;images:NoteImage[];groupId?:string;revision:number},remove=false){
+  async function graph(action:GraphAction,revision:number){
+    return store.locked(async(snapshot,commit)=>{
+      const notes=snapshot.records.flatMap(r=>r.value?[r.value]:[]);
+      const current=snapshot.state.graph??initialGraph(notes);
+      if(current.revision!==revision)throw new HttpError(409,'NOTE_CONFLICT');
+      snapshot.state.graph=applyGraphAction(current,action,notes);await commit();return snapshot.state.graph;
+    });
+  }
+  async function save(input:{id:string;body:string;images:NoteImage[];groupId?:string;revision:number;threadIds?:string[];replyTo?:string;graphRevision?:number},remove=false){
     setup();if(!noteId(input.id)||!Number.isSafeInteger(input.revision)||input.revision<0)throw new HttpError(422,'NOTE_CONTENT');
     return store.locked(async(snapshot,commit)=>{
       const old=snapshot.records.find(r=>r.key===input.id);
@@ -128,7 +137,19 @@ export function createWorkNotes(env:Environment,db:NoteDatabase,storage:NoteStor
         for(const image of input.images){const asset=snapshot.state.assets[image.path];if(!asset||image.sha256!==asset.sha256||image.size!==asset.size||image.type!==asset.type||!image.name||image.name.length>255||/[\r\n\u0000]/.test(image.name))throw new HttpError(422,'NOTE_IMAGE_TYPE');}
         validateNote(input.body,input.images);await discord.scope(channel);
       }
-      const value:WorkNote|null=remove?null:{id:input.id,kind:'note',noteVersion:1,title:noteTitle(input.body,input.images),body:input.body,date:old?.value?.date??new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}),images:input.images,...(group?{group}:{})};
+      const now=new Date().toISOString();
+      const createdAt=old?.value?.createdAt??existing?.source?.message.timestamp??(!old?.value?now:undefined);
+      const value:WorkNote|null=remove?null:{id:input.id,kind:'note',noteVersion:1,title:noteTitle(input.body,input.images),body:input.body,date:old?.value?.date??new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}),...(createdAt?{createdAt}:{}),updatedAt:now,...(old?.value?.importedAt?{importedAt:old.value.importedAt}:{}),images:input.images,...(group?{group}:{})};
+      const currentNotes=snapshot.records.flatMap(r=>r.value?[r.value]:[]);
+      if(remove)snapshot.state.graph=pruneGraph(snapshot.state.graph??initialGraph(currentNotes),new Set([input.id]));
+      else if(input.threadIds!==undefined||input.replyTo){
+        const graphNotes=[...currentNotes.filter(n=>n.id!==input.id),value!];
+        let graph=snapshot.state.graph??initialGraph(currentNotes);
+        if(input.graphRevision!==graph.revision)throw new HttpError(409,'NOTE_CONFLICT');
+        if(input.threadIds!==undefined)graph=applyGraphAction(graph,{type:'membership',note:input.id,threads:input.threadIds},graphNotes);
+        if(input.replyTo){if(old?.value)throw new HttpError(422,'NOTE_GRAPH');graph=applyGraphAction(graph,{type:'connect',from:input.replyTo,to:input.id,kind:'reply'},graphNotes);}
+        snapshot.state.graph=graph;
+      }
       snapshot.state.links[input.id]={...(existing??{}),channel,pending:true,error:''};
       await commit([{key:input.id,revision:input.revision,value}]);
       await flushOne(snapshot,commit,input.id);
@@ -154,16 +175,32 @@ export function createWorkNotes(env:Environment,db:NoteDatabase,storage:NoteStor
       validateNote(message.content,images);
       const id=crypto.randomUUID(), group=channel.id===discord.channelId?undefined:{id:channel.id,name:channel.name};
       if(group&&!snapshot.state.groups.some(g=>g.id===group.id))snapshot.state.groups.push(group);
-      const note:WorkNote={id,kind:'note',noteVersion:1,title:noteTitle(message.content,images),body:message.content,images,date:new Date(message.timestamp).toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}),...(group?{group}:{})};
+      const note:WorkNote={id,kind:'note',noteVersion:1,title:noteTitle(message.content,images),body:message.content,images,createdAt:message.timestamp,importedAt:new Date().toISOString(),date:new Date(message.timestamp).toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}),...(group?{group}:{})};
       snapshot.state.links[id]={channel:channel.id,source:{message,fingerprint:candidate.fingerprint,removed:false},pending:true,error:''};
       await commit([{key:id,value:note,revision:0}]);
       await flushOne(snapshot,commit,id);
       return {id,pending:snapshot.state.links[id].pending,error:snapshot.state.links[id].error};
     });
   }
+  async function purgeAssets(paths:string[]){
+    return store.locked(async(snapshot,commit)=>{
+      const used=new Set(snapshot.records.flatMap(r=>r.value?.images?.map(i=>i.path)??[]));
+      const unused=paths.filter(path=>snapshot.state.assets[path]&&!used.has(path));
+      let freed=0;
+      // Small batches keep retries bounded. Failed batches retain asset metadata.
+      for(let start=0;start<unused.length;start+=50){
+        const batch=unused.slice(start,start+50);
+        const {error}=await storage.remove(batch);
+        if(error)return {freed,pending:unused.slice(start).length};
+        for(const path of batch){freed+=snapshot.state.assets[path].size;delete snapshot.state.assets[path];}
+        await commit();
+      }
+      return {freed,pending:0};
+    });
+  }
   async function upload(bytes:Uint8Array,name:string){setup();return store.locked(async(snapshot,commit)=>{await collectUnused(snapshot,commit);const image=await addImage(snapshot,bytes,name);await commit();return image;});}
   async function retry(id:string){setup();return store.locked(async(snapshot,commit)=>{if(!snapshot.state.links[id])throw new HttpError(404,'NOTE_MISSING');await flushOne(snapshot,commit,id);return {pending:snapshot.state.links[id].pending,error:snapshot.state.links[id].error};});}
   async function refreshGroups(){setup();const groups=await discord.channels();await store.locked(async(s,commit)=>{s.state.groups=groups;await commit();});return groups;}
-  return {list,save,importSource,upload,retry,refreshGroups,store,discord};
+  return {list,save,importSource,upload,retry,refreshGroups,store,discord,graph,purgeAssets};
 }
 export type WorkNotesService=ReturnType<typeof createWorkNotes>;

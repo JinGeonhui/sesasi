@@ -23,7 +23,7 @@ export default function DeleteMemoDialog({ todo, onClose, onDelete }: {
   return <dialog ref={dialog} className="db-dialog db-delete-memo-dialog" aria-labelledby="db-delete-memo-title" aria-describedby="db-delete-memo-description"
     onCancel={event => { if (pending.current) event.preventDefault(); else onClose(); }}>
     <header><h2 id="db-delete-memo-title">메모를 삭제할까요?</h2></header>
-    <p className="db-delete-memo-preview">[{todoCategory(todo)}] {todo.title}</p>
+    <p className="db-delete-memo-preview">{todoCategory(todo) && `[${todoCategory(todo)}] `}{todo.title}</p>
     <p id="db-delete-memo-description" className="db-field-hint">{todo.date}의 메모가 홈과 할 일 목록에서 삭제됩니다.</p>
     {error && <p role="alert" className="db-error">{error}</p>}
     <footer><button type="button" onClick={onClose} disabled={busy} autoFocus>취소</button>

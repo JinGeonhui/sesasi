@@ -3,6 +3,7 @@ import { HttpError, jsonBody, type Environment } from './http.ts';
 import { digest, discordStatus, emptyDiscordState, validDay, validateSubmission, webhookURL, type DiscordState } from './discord-contract.ts';
 import { memoCreatedOn, discordMessages } from './discord-format.ts';
 import { deliverDiscord } from './discord-delivery.ts';
+import { resolvedMemoCategory } from './memo-category.ts';
 
 export async function handleDiscordSync(req: Request, user: { id: string }, env: Environment, db: ReturnType<typeof adminClient>, fetchImpl: typeof fetch = fetch) {
   const rawWebhook = env('DISCORD_WEBHOOK_URL')?.trim() ?? '';
@@ -37,9 +38,10 @@ export async function handleDiscordSync(req: Request, user: { id: string }, env:
       const records = await db.rpc('sesasi_discord_records', { p_user: user.id });
       if (records.error || !records.data) throw new HttpError(503, 'STATE_UNAVAILABLE');
       const { entries, categories } = records.data as { entries: { id: string; kind: string; date: string; title: string; done: boolean; category?: string; categoryVersion?: string; order?: string; createdOn?: string; memoType?: "planned" | "recorded" }[]; categories: Record<string, string> };
+      const catalog = new Map(Object.entries(categories));
       input = validateSubmission({ sourceId: user.id, todos: entries.filter(entry => entry.kind === 'todo').map(todo => ({
         id: todo.id, kind: 'todo', date: todo.date, title: todo.title, done: todo.done,
-        category: todo.category && categories[todo.category] === (todo.categoryVersion ?? 'legacy') ? todo.category : '미분류',
+        category: resolvedMemoCategory(todo, catalog),
         order: todo.order ?? `0-${todo.id}`, createdOn: memoCreatedOn(todo), memoType: todo.memoType,
       })) });
       // A fresh device must not erase messages before the original browser imports.

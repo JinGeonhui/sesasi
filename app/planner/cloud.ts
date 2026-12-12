@@ -32,7 +32,7 @@ export function cloudClient() {
 export function passwordVerifier() {
   return createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'sesasi.password-check' } });
 }
-export async function cloudRequest(name: 'weather' | 'discord-sync' | 'work-notes', params: Record<string, string>, init: RequestInit = {}) {
+export async function cloudRequest(name: 'weather' | 'discord-sync' | 'work-notes' | 'data-archive', params: Record<string, string>, init: RequestInit = {}) {
   const client = cloudClient();
   if (!client) throw new CloudError('LOGIN_REQUIRED');
   const { data, error } = await client.auth.getSession();

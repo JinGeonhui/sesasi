@@ -25,7 +25,7 @@ const client = {
 };
 globalThis.window = { __sesasiCloud: { signature: 'https://example.supabase.co:test-public', client }, dispatchEvent: event => events.push(event.type) };
 const { importLegacyPlanner } = await import('../app/planner/legacy-import.ts');
-const { loadPlanner, saveEntry, deleteCategory } = await import('../app/planner/planner-store.ts');
+const { loadPlanner, saveEntry, deleteCategory, addCategory } = await import('../app/planner/planner-store.ts');
 function fixture(values = {}) {
   records = new Map(); events = []; fail = false;
   const storage = { ...values };
@@ -77,13 +77,34 @@ test('server writes are awaited; stale device cannot overwrite or resurrect a de
   window.localStorage['sesasi.planner.v1.memo1'] = JSON.stringify(memo);
   assert.equal((await loadPlanner()).entries.length, 0);
 });
-test('deleted categories resolve existing memos to uncategorized on every device', async () => {
+test('deleted categories lose their label without losing memos or reviving on recreation', async () => {
   fixture({ 'sesasi.planner.v1.memo1': JSON.stringify(memo) });
   const snapshot = await loadPlanner();
   await deleteCategory('업무', snapshot);
   const next = await loadPlanner();
-  assert.equal(next.entries[0].category, '미분류');
+  assert.equal(next.entries[0].category, undefined);
+  assert.equal(next.entries[0].title, memo.title);
   assert.equal(next.catalog.has('업무'), false);
+  await addCategory('업무', next);
+  assert.equal((await loadPlanner()).entries[0].category, undefined);
+});
+
+test('legacy default labels stay out of the catalog; unlabelled memos save and custom categories still work', async () => {
+  fixture({ 'sesasi.planner.v1.memo1': JSON.stringify({ ...memo, category: '미분류' }) });
+  let snapshot = await loadPlanner();
+  assert.equal(snapshot.catalog.has('미분류'), false);
+  assert.equal(snapshot.entries[0].category, undefined);
+  assert.equal(snapshot.entries[0].title, memo.title);
+  await saveEntry({ ...snapshot.entries[0], done: true }, false, false, snapshot);
+  snapshot = await loadPlanner();
+  assert.equal(snapshot.entries[0].done, true);
+  assert.equal(snapshot.entries[0].categoryVersion, undefined);
+  await saveEntry({ ...snapshot.entries[0], category: '운동' }, false, true, snapshot);
+  snapshot = await loadPlanner();
+  assert.equal(snapshot.entries[0].category, '운동');
+  assert.equal(snapshot.entries[0].categoryVersion, snapshot.catalog.get('운동'));
+  await saveEntry({ ...snapshot.entries[0], category: undefined }, false, false, snapshot);
+  assert.equal((await loadPlanner()).entries[0].categoryVersion, undefined);
 });
 test('corrupt migration is retained and never presented as an empty successful load', async () => {
   const local = fixture({ 'sesasi.planner.v1.bad': 'broken json' });

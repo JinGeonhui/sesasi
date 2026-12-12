@@ -1,9 +1,7 @@
-import { todoCategory, uncategorized, type Todo } from "./data.ts";
-
-const legacy = "legacy";
+import type { Todo } from "./data.ts";
+import { resolvedMemoCategory } from '../../supabase/functions/_shared/memo-category.ts';
 
 export function resolveCategory(todo: Todo, catalog: Map<string, string>): Todo {
-  const name = todoCategory(todo);
-  if (name === uncategorized || catalog.get(name) === (todo.categoryVersion ?? legacy)) return todo;
-  return { ...todo, category: uncategorized, categoryVersion: undefined };
+  const name = resolvedMemoCategory(todo, catalog);
+  return name ? { ...todo, category: name } : { ...todo, category: undefined, categoryVersion: undefined };
 }

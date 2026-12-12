@@ -1,0 +1,27 @@
+{
+  "animation": "idle",
+  "hiddenSlots": [
+    "sky",
+    "sky_house_1",
+    "sky_house_2",
+    "bg_1",
+    "bg_2",
+    "bg_3",
+    "bg_2_ex_1",
+    "dust_ex",
+    "dust_ex2",
+    "dust_ex3",
+    "dust_ex4",
+    "dust_ex5",
+    "dust_ex6",
+    "dust_ex7",
+    "dust_ex8",
+    "dust_1",
+    "dust_2",
+    "dust_3",
+    "Ex_light5",
+    "glow2",
+    "glow3",
+    "full_ex"
+  ]
+}

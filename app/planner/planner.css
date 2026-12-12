@@ -1,15 +1,15 @@
+.planner-theme { display: contents; }
 .daybook {
-  /* Adapted from Artroom's light palette and compact component shapes. */
-  --ink: #1f2937;
-  --muted: #687385;
-  --soft: #f9fafb;
-  --canvas: #eef0f3;
+  --ink: var(--character-ink, #302b3c);
+  --muted: var(--character-muted, #756780);
+  --soft: var(--character-soft, #f4f0f8);
+  --canvas: var(--character-canvas, #f3f1f7);
   --surface: #fff;
-  --line: #e5e7eb;
-  --blue: #307cff;
-  --action: #2465d8;
-  --accent-soft: #edf4ff;
-  --pressed: #1c53b8;
+  --line: var(--character-line, #e8e1ee);
+  --blue: var(--character-accent, #8a70a2);
+  --action: var(--character-action, #76588e);
+  --accent-soft: var(--character-accent-soft, #eee6f5);
+  --pressed: var(--character-pressed, #624675);
   --radius: 6px;
   --panel-radius: 10px;
   --pad: clamp(20px, 4vw, 48px);
@@ -30,15 +30,8 @@
 .daybook :is(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
 .daybook :is(button, a, input, select, textarea) { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
 .db-header {
-  --ink: #302b3c;
-  --muted: #81758d;
-  --soft: #f4f0f8;
-  --blue: #8a70a2;
-  --action: #76588e;
-  --accent-soft: #eee6f5;
-  --pressed: #624675;
   color: var(--ink);
-  background: linear-gradient(120deg, #f1edf6, #f6f7f8 76%);
+  background: linear-gradient(120deg, var(--character-scene-start), var(--character-scene-end) 76%);
   box-shadow: inset 0 -1px 0 #ffffffa0;
 }
 .db-bar { display: flex; align-items: center; gap: clamp(22px, 4vw, 58px); min-height: 72px; max-width: 1480px; }
@@ -104,7 +97,7 @@
 .db-home-date-picker button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: var(--radius); }
 .db-home-date-picker input { min-width: 0; width: 152px; min-height: 44px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; }
 .db-home-date-picker button:disabled { color: var(--muted); opacity: .6; cursor: default; }
-.db-heading h1 span { color: #565f69; font-weight: 500; }
+.db-heading h1 span { color: var(--muted); font-weight: 500; }
 .db-heading p { margin-top: 10px; color: var(--muted); font-size: 16px; }
 .db-primary { flex: none; padding: 0 18px; min-height: 44px; border-radius: var(--radius); background: var(--action); color: white; font-size: 14px; font-weight: 600; }
 .db-overview { display: grid; grid-template-columns: minmax(320px, 1.25fr) minmax(280px, .95fr) minmax(240px, .8fr); gap: clamp(24px, 2vw, 32px); align-items: start; }
@@ -155,16 +148,16 @@
 .db-weekday { padding-bottom: 8px; color: var(--weekday-color, var(--muted)); text-align: center; font-size: 13px; }
 .db-month-grid button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; min-height: 62px; padding: 4px 2px; border-radius: var(--radius); }
 .db-month-grid b { display: grid; place-items: center; width: 32px; height: 32px; font-size: 16px; font-weight: 550; border-radius: 50%; color: var(--weekday-color, inherit); }
-.db-month-grid .outside { color: #69717c; }
+.db-month-grid .outside { color: var(--muted); }
 .db-month-grid .outside b { opacity: .5; }
 .db-month-grid .is-today { color: var(--weekday-color, var(--blue)); font-weight: 750; }
 .db-month-grid button.selected b { background: var(--weekday-color, var(--action)); color: white; opacity: 1; }
-.db-month-grid small { max-width: 100%; padding: 0 4px; color: #225cb4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.db-month-grid small { max-width: 100%; padding: 0 4px; color: var(--action); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .db-segments { display: flex; width: fit-content; max-width: 100%; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; padding: 4px; background: var(--canvas); border-radius: 8px; }
 .db-calendar + .db-segments { margin-top: 26px; }
 .db-segments button { min-height: 40px; padding: 0 16px; border-radius: var(--radius); color: var(--muted); font-size: 13px; }
-.db-segments button[aria-pressed=true] { background: var(--surface); color: var(--action); font-weight: 650; box-shadow: 0 1px 3px #1f29370a; }
-.db-dialog { width: min(440px, calc(100% - 32px)); max-height: 90dvh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 80px #1f293724; }
+.db-segments button[aria-pressed=true] { background: var(--surface); color: var(--action); font-weight: 650; box-shadow: 0 1px 3px var(--character-shadow); }
+.db-dialog { width: min(440px, calc(100% - 32px)); max-height: 90dvh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 80px var(--character-overlay-shadow); }
 .db-dialog::backdrop { background: rgb(13 17 23 / 40%); }
 .db-dialog header { margin-bottom: 19px; }
 .db-dialog h2 { font-size: 22px; letter-spacing: -.025em; }
@@ -173,7 +166,7 @@
 .db-dialog label { gap: 7px; min-width: 0; font-size: 14px; font-weight: 600; }
 .db-dialog label small { color: var(--muted); font-weight: 400; }
 .db-dialog :is(input, select, textarea) { min-width: 0; width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--surface); font-size: 16px; font-weight: 400; }
-.daybook input::placeholder, .daybook textarea::placeholder { color: #828c9b; }
+.daybook input::placeholder, .daybook textarea::placeholder { color: var(--muted); }
 .db-dialog textarea { resize: vertical; }
 .db-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(135px,100%), 1fr)); gap: 10px; }
 .db-dialog footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 6px; }
@@ -186,7 +179,7 @@
   .db-nav a:not([aria-current]):hover, .db-return:hover, .db-feature-link:hover,
   .db-list li:hover, .db-month-head button:hover, .db-text-action:hover, .db-dialog header button:hover { background: var(--soft); }
   .db-primary:hover { background: var(--pressed); }
-  .db-week button:not([aria-pressed=true]):hover, .db-month-grid button:hover { background: #e8ecf1; }
+  .db-week button:not([aria-pressed=true]):hover, .db-month-grid button:hover { background: var(--soft); }
 }
 @media (max-width: 780px) {
   .daybook { background: var(--surface); }
@@ -196,7 +189,7 @@
   .db-header .db-header-shortcuts { grid-template-columns: repeat(4, 32px); gap: 0; }
   .db-header .db-feature-link-icon-only { width: 32px; }
   .db-return { font-size: 13px; padding-right: 0; }
-  .db-nav { position: fixed; z-index: 5; inset: auto 0 0; justify-content: center; gap: 2px; padding: 8px var(--pad) max(8px, env(safe-area-inset-bottom)); background: #faf8fdf5; border-top: 1px solid #e7dfed; }
+  .db-nav { position: fixed; z-index: 5; inset: auto 0 0; justify-content: center; gap: 2px; padding: 8px var(--pad) max(8px, env(safe-area-inset-bottom)); background: var(--character-nav); border-top: 1px solid var(--line); }
   .db-nav a { flex: 1; min-height: 48px; max-width: 160px; min-width: 0; padding: 2px; }
   .db-nav a[aria-current] { background: #ffffff85; color: var(--action); }
   .db-main { padding-top: 22px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); border-radius: 0; min-height: calc(100dvh - 60px); }
@@ -242,14 +235,15 @@
 }
 .db-memo-marker { min-width: 2ch; color: var(--muted); font-variant-numeric: tabular-nums; }
 .db-memo-row > .db-category-label { justify-self: start; }
+.db-memo-row:not(:has(> .db-category-label)) > .db-entry { grid-column: 2 / 4; }
 .db-discord-memo-status { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .db-memo-complete { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .db-memo-complete[aria-hidden] { cursor: default; }
 .db-todo-check-space { width: 22px; height: 22px; flex: none; }
 .db-memo-add { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 6px; border-radius: calc(var(--radius) + 6px); background-color: var(--accent-soft); background-clip: content-box; color: var(--action); }
 .db-memo-add svg { width: 20px; height: 20px; }
-@media (hover: hover) { .db-memo-add:hover { background-color: #dce9ff; } }
-.db-memo-add:active { background-color: #cbdfff; }
+@media (hover: hover) { .db-memo-add:hover { background-color: var(--character-hover); } }
+.db-memo-add:active { background-color: var(--character-active); }
 .db-todos li.db-inserted { background: var(--accent-soft); }
 .db-todos .db-inserted small { color: var(--muted); }
 .db-insert-action { padding: 7px; min-height: 44px; flex: none; font-size: 12px; color: var(--muted); }
@@ -315,16 +309,16 @@
 .db-weather-status p { margin: 8px 0 0; }
 .db-weather-foot button:disabled { opacity: .5; cursor: wait; }
 
-.db-auth-loading { display: grid; place-items: center; color: #64748b; }
+.db-auth-loading { display: grid; place-items: center; color: var(--muted); }
 .db-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.db-account-actions a { color: #2563eb; text-decoration: underline; }
+.db-account-actions a { color: var(--action); text-decoration: underline; }
 .db-cloud-account { padding: 24px; margin-bottom: 24px; background: var(--surface, #fff); border: 1px solid var(--line, #e5e7eb); border-radius: 6px; }
 .db-cloud-account h2 { font-size: 18px; margin: 0 0 16px; }
 .db-cloud-account p { font-size: 14px; line-height: 1.6; }
 .db-cloud-account form { display: grid; gap: 14px; max-width: 420px; }
 .db-cloud-account label { display: grid; gap: 6px; font-size: 14px; }
-.db-cloud-account input { min-width: 0; width: 100%; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; font-size: 16px; }
-.db-cloud-account button { min-height: 44px; border-radius: 6px; padding: 8px 16px; color: #fff; background: #2563eb; }
+.db-cloud-account input { min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 16px; }
+.db-cloud-account button { min-height: 44px; border-radius: 6px; padding: 8px 16px; color: #fff; background: var(--action); }
 .db-cloud-account button:disabled { opacity: .5; }
 
 .db-saving-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: contents; }

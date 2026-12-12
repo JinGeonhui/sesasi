@@ -1,0 +1,27 @@
+.thread-settings { max-width:820px; }
+.daybook .thread-settings-heading { display:block; }
+.thread-settings-heading p { margin:10px 0 0;line-height:1.7; }
+.thread-settings-links { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px;font-size:14px; }
+.thread-settings a { color:var(--action);text-decoration:none; }
+.thread-settings a:hover { text-decoration:underline; }
+.thread-create { display:flex;align-items:end;gap:12px;padding:24px;background:var(--character-panel);border:1px solid var(--line);border-radius:16px; }
+.thread-create label { flex:1;min-width:0;display:grid;gap:10px;font-size:14px; }
+.thread-create input { width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit; }
+.thread-settings button { cursor:pointer; }
+.thread-settings button:disabled { cursor:default;opacity:.55; }
+.thread-count,.thread-help { color:var(--muted);font-size:13px;line-height:1.7;margin:24px 0 12px; }
+.thread-notice { color:var(--action);font-size:14px;line-height:1.6; }
+.thread-list { list-style:none;margin:0;padding:0;border-top:1px solid var(--line); }
+.thread-list > li { display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 4px;border-bottom:1px solid var(--line); }
+.thread-info { display:grid;gap:6px;min-width:0; }
+.thread-info strong { overflow-wrap:anywhere;font-size:15px; }
+.thread-info small { color:var(--muted);font-size:12px; }
+.thread-actions { display:flex;flex-shrink:0;gap:8px;align-items:center; }
+.thread-actions a,.thread-actions button { padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:13px;color:var(--action);text-align:center; }
+.thread-actions .thread-danger { color:#a24857;border-color:#ead0d6;background:#fff8fa; }
+.thread-settings :is(button,input,a):focus-visible { outline:3px solid var(--character-selection);outline-offset:3px; }
+@media(max-width:600px) {
+  .thread-create { padding:18px; }
+  .thread-list > li { align-items:flex-start;flex-direction:column;gap:12px; }
+  .thread-actions { flex-wrap:wrap; }
+}

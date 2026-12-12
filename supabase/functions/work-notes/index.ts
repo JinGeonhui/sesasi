@@ -21,6 +21,7 @@ Deno.serve(protectedHandler(env,authenticate,async(req,user)=>{
     return Response.json(await notes.upload(new Uint8Array(await file.arrayBuffer()),file.name));
   }
   const input=await jsonBody(req,100000) as Record<string,unknown>;
+  if(input?.action==='graph')return Response.json(await notes.graph(input.change as Parameters<typeof notes.graph>[0],input.revision as number));
   if(input?.action==='groups')return Response.json({groups:await notes.refreshGroups()});
   if(input?.action==='retry'&&typeof input.id==='string')return Response.json(await notes.retry(input.id));
   if(input?.action==='save'||input?.action==='delete'){

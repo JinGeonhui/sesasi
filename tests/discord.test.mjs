@@ -13,6 +13,13 @@ const webhook = `https://discord.com/api/webhooks/123456789012345678/${"x".repea
 const memo = (values = {}) => ({ id: "one", kind: "todo", date: day, title: "오후 4시 10분 장내 기능 시험", category: "면허", done: false, order: "1", createdOn: "2026-11-17", ...values });
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
+test('카테고리가 없거나 예전 기본값인 메모는 빈 대괄호 없이 표시한다', () => {
+  const todos = [memo({ category: undefined, title: '계획' }),
+    memo({ id: 'done', order: '2', category: '미분류', title: '완료', done: true }),
+    memo({ id: 'record', order: '3', category: '', title: '수행', memoType: 'recorded' })];
+  assert.deepEqual(discordLines(day, todos), ['1. 계획', '', '- ~~완료~~', '- 수행']);
+});
+
 test("앱과 디스코드가 미리 작성·당일 추가·완료에 같은 목록 표시를 쓴다", () => {
   const todos = [memo({ id: 'first', order: '1' }), memo({ id: 'second', order: '2' }),
     memo({ id: 'extra', order: '3', createdOn: day }), memo({ id: 'done', order: '4', done: true })];

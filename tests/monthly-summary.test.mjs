@@ -38,7 +38,9 @@ test('legacy creation dates and explicit types use the same classification as th
     memo('uncategorized', { category: undefined }),
   ], '2026-12');
   assert.deepEqual([summary.performed, summary.pending, summary.completed, summary.recorded], [4, 1, 1, 3]);
-  assert.equal(summary.categories.find(item => item.name === '미분류').total, 1);
+  assert.deepEqual(summary.categories.map(item => item.name), ['작업']);
+  assert.equal(summary.total, 5);
+  assert.ok(summary.scenes.some(scene => scene.items.some(item => item.id === 'uncategorized')));
 });
 
 test('KRW amounts support commas, shorthand, currency signs, zero and refunds without changing text', () => {

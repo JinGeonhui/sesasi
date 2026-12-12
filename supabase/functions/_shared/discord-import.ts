@@ -1,6 +1,7 @@
 import { validDay } from './discord-contract.ts';
 import { memoDay, memoType, type MemoType, type Todo } from './discord-format.ts';
 import { HttpError } from './http.ts';
+import { memoCategory } from './memo-category.ts';
 
 export type MemoInput = { date: string; title: string; category: string; memoType: MemoType; done: boolean };
 export type ImportState = { version: string; deleted: boolean; rows: { id: string; input: MemoInput; order?: string }[] };
@@ -39,10 +40,10 @@ export function parseDiscordMemo(content: string): MemoInput[] | null {
       done = true;
     }
     const category = body.match(/^\[([^\]\r\n]{1,40})\] /);
-    if (!category || !category[1].trim()) invalid();
-    const title = body.slice(category![0].length);
+    if (body.startsWith('[') && (!category || !category[1].trim())) invalid();
+    const title = category ? body.slice(category[0].length) : body;
     if (!title.trim() || title.length > 120) invalid();
-    rows.push({ date, title, category: category![1], memoType: prefix![1] || done ? 'planned' : 'recorded', done });
+    rows.push({ date, title, category: memoCategory({ category: category?.[1] }), memoType: prefix![1] || done ? 'planned' : 'recorded', done });
     if (rows.length > 200) invalid();
   }
   return rows;
@@ -50,7 +51,7 @@ export function parseDiscordMemo(content: string): MemoInput[] | null {
 
 const fields = ['date', 'title', 'category', 'memoType', 'done'] as const;
 function inputOf(todo: Todo): MemoInput {
-  return { date: todo.date, title: todo.title, category: todo.category ?? '미분류', memoType: memoType(todo), done: memoType(todo) === 'recorded' ? false : todo.done };
+  return { date: todo.date, title: todo.title, category: memoCategory(todo), memoType: memoType(todo), done: memoType(todo) === 'recorded' ? false : todo.done };
 }
 const same = (a: MemoInput, b: MemoInput) => fields.every(key => a[key] === b[key]);
 const identity = (a: MemoInput, b: MemoInput) => a.date === b.date && a.category === b.category && a.title === b.title;
@@ -61,7 +62,8 @@ const conflict = () => { throw new HttpError(409, 'MEMO_CONFLICT'); };
 export function prepareImport(snapshot: ImportSnapshot, incoming: MemoInput[], messageId: string, createdAt: string, version: string, deleted = false, uuid = () => crypto.randomUUID()) {
   const previous = snapshot.state;
   if (previous && (previous.deleted || previous.version > version)) return null;
-  const old = previous?.rows ?? [];
+  incoming = incoming.map(input => ({ ...input, category: memoCategory(input) }));
+  const old = (previous?.rows ?? []).map(row => ({ ...row, input: { ...row.input, category: memoCategory(row.input) } }));
   if (previous && previous.version === version && previous.deleted === deleted && old.length === incoming.length && old.every((row, i) => same(row.input, incoming[i]))) return null;
   const records = new Map(snapshot.records.map(row => [`${row.collection}:${row.key}`, row]));
   const changes = new Map<string, RecordChange>();
@@ -84,7 +86,7 @@ export function prepareImport(snapshot: ImportSnapshot, incoming: MemoInput[], m
     changes.set(`${collection}:${key}`, { collection, key, value, revision: record?.revision ?? 0 });
   };
   const categoryVersion = (category: string) => {
-    if (category === '미분류') return undefined;
+    if (!category) return undefined;
     const key = `categories:${category}`;
     const value = (changes.get(key) ?? records.get(key))?.value;
     if (typeof value === 'string' && value !== 'deleted') return value;

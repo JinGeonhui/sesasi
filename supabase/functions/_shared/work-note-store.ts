@@ -1,8 +1,9 @@
 import { HttpError } from './http.ts';
 import type { NoteRecord, NoteImage, NoteGroup } from './work-note-model.ts';
 import type { SourceMessage } from './work-note-discord.ts';
+import type { NoteGraph } from './note-graph.ts';
 export type NoteLink = { channel: string; message?: string; source?: { message:SourceMessage; fingerprint:string; removed:boolean }; pending:boolean; error:string; deliveredRevision?:number; attemptAt?:string; uncertain?:boolean; deleted?:boolean };
-export type NoteState = { links: Record<string,NoteLink>; groups:NoteGroup[]; assets:Record<string,NoteImage & {createdAt:string}> };
+export type NoteState = { links: Record<string,NoteLink>; groups:NoteGroup[]; assets:Record<string,NoteImage & {createdAt:string}>; graph?: NoteGraph };
 export type NoteSnapshot = { state:NoteState; records:NoteRecord[] };
 export type NoteDatabase = { rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}> };
 export type NoteStorage = {

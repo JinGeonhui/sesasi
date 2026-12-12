@@ -4,11 +4,30 @@ import { protectedHandler, fields, jsonBody, HttpError } from '../supabase/funct
 import { validateSubmission, webhookURL, emptyDiscordState, discordStatus } from '../supabase/functions/_shared/discord-contract.ts';
 import { deliverDiscord } from '../supabase/functions/_shared/discord-delivery.ts';
 import { discordMessages } from '../supabase/functions/_shared/discord-format.ts';
+import { handleDiscordSync } from '../supabase/functions/_shared/discord-sync-handler.ts';
 const env = key => ({ SESASI_OWNER_EMAIL: 'owner@example.com', SESASI_ALLOWED_ORIGINS: 'http://localhost:3000' })[key];
 const user = { id: 'owner', email: 'owner@example.com', confirmed: true };
 const req = (token = 'valid', origin = 'http://localhost:3000', method = 'GET') => new Request('https://project.supabase.co/functions/v1/weather', { method, headers: { Origin: origin, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
 const webhook = `https://discord.com/api/v10/webhooks/123456789012345678/${'x'.repeat(60)}`;
 const memo = { id: 'a', kind: 'todo', date: '2026-11-19', title: '면허 시험', category: '면허', done: false, order: '1', createdOn: '2026-11-18' };
+
+test('canonical server sync removes old and deleted category labels without losing memo contents', async () => {
+  const owner = { id: '11111111-1111-4111-8111-111111111111' };
+  const entries = [
+    { ...memo, title: '선택한 카테고리' },
+    { ...memo, id: 'b', order: '2', title: '예전 기본값', category: '미분류' },
+    { ...memo, id: 'c', order: '3', title: '삭제한 카테고리', category: '업무', categoryVersion: 'old-version' },
+    { ...memo, id: 'd', order: '4', title: '지정하지 않음', category: undefined },
+  ];
+  const sent = [];
+  const db = { rpc: async name => ({ error: null, data: name === 'sesasi_discord_acquire' ? emptyDiscordState()
+    : name === 'sesasi_discord_records' ? { entries, categories: { 면허: 'legacy', 업무: 'new-version' } } : true }) };
+  const request = new Request('https://example.invalid/discord-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sourceId: owner.id, todos: [] }) });
+  const response = await handleDiscordSync(request, owner, key => ({ DISCORD_WEBHOOK_URL: webhook, DISCORD_SYNC_FROM: memo.date })[key], db,
+    async (_url, init) => { sent.push(JSON.parse(init.body).content); return Response.json({ id: '123456789012345678' }); });
+  assert.equal(response.status, 200);
+  assert.deepEqual(sent, ['# 2026.11.19\n1. [면허] 선택한 카테고리\n2. 예전 기본값\n3. 삭제한 카테고리\n4. 지정하지 않음']);
+});
 
 test('미인증·위조 토큰·타인·미확인 이메일은 개인 함수에 접근하지 못한다', async () => {
   let calls = 0;

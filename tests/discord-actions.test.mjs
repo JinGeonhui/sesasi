@@ -7,6 +7,15 @@ const owner = '11111111-0000-0000-0000-000000000001', other = '11111111-0000-000
 const id = '11111111-1111-4111-8111-111111111111';
 const now = Date.parse('2026-11-21T15:10:00Z');
 const env = key => key === 'DISCORD_OWNER_USER_ID' ? owner : undefined;
+test('check and trash menus omit missing or retired category labels', () => {
+  for (const mode of ['check', 'trash']) {
+    const menu = actionMenu({ id, mode, day: '2026-12-12', items: [
+      { key: 'one', title: '계획', category: '', planned: true, done: false },
+      { key: 'two', title: '옛 메모', category: '미분류', planned: true, done: false },
+    ] });
+    assert.deepEqual(menu.components[0].components[0].options.map(option => option.label), ['1. 계획', '2. 옛 메모']);
+  }
+});
 test('action requests use KST today, validate explicit dates and reject forged component shapes', () => {
   assert.deepEqual(parseAction(2, { name: 'check' }, now, '2026-11-20'), { kind: 'open', mode: 'check', day: '2026-11-22' });
   assert.equal(parseAction(2, { name: 'trash', options: [{ name: 'date', type: 3, value: '2026.11.21' }] }, now, '2026-11-20').day, '2026-11-21');

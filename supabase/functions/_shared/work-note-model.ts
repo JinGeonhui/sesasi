@@ -8,7 +8,7 @@ export const NOTE_STORAGE_BYTES = 256 * 1024 * 1024;
 export const NOTE_BUCKET = 'work-note-images';
 export type NoteImage = { path: string; name: string; type: string; size: number; sha256: string; description?: string };
 export type NoteGroup = { id: string; name: string };
-export type WorkNote = { id: string; kind: 'note'; title: string; date: string; body: string; images?: NoteImage[]; group?: NoteGroup; noteVersion?: 1 };
+export type WorkNote = { id: string; kind: 'note'; title: string; date: string; createdAt?: string; updatedAt?: string; importedAt?: string; body: string; images?: NoteImage[]; group?: NoteGroup; noteVersion?: 1 };
 export type NoteRecord = { key: string; revision: number; value: WorkNote | null };
 export const noteId = (s: unknown): s is string => typeof s === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(s);
 export const snowflake = (s: unknown): s is string => typeof s === 'string' && /^\d{17,20}$/.test(s);
@@ -33,6 +33,8 @@ export async function hashBytes(data: Uint8Array | string) {
   return [...new Uint8Array(digest)].map(n => n.toString(16).padStart(2, '0')).join('');
 }
 export const noteErrors: Record<string,string> = {
+  NOTE_GRAPH: '스레드나 연결 정보를 확인해 주세요.',
+  ARCHIVE_CONFLICT: '내보낸 뒤 자료가 바뀌었어요. 다시 내보낸 후 정리해 주세요.',
   NOTES_SETUP: '임시노트 채널 연결을 준비 중입니다.', NOTE_CONTENT: '내용은 2,000자 이내로 입력해 주세요. 이미지가 있다면 글 없이 저장할 수 있어요.',
   NOTE_IMAGE_LIMIT: '이미지는 최대 10장, 합계 20MB까지 저장할 수 있어요.', NOTE_IMAGE_TYPE: 'PNG·JPG·GIF·WebP 이미지(장당 8MB 이하)만 원본 그대로 저장할 수 있어요.',
   NOTE_QUOTA: '작업 메모 이미지 저장 공간이 부족해요.', NOTE_CONFLICT: '선택 이후 내용이 바뀌었습니다. 최신 자료를 다시 확인해 주세요.',

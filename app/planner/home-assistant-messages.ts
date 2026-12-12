@@ -1,4 +1,4 @@
-import type { CalendarEvent, Todo } from "./data.ts";
+import { todoCategory, type CalendarEvent, type Todo } from "./data.ts";
 import { memoDay, memoStatus } from "./discord-format.ts";
 import { condition, weatherStale, weatherTime, type City } from "./weather-data.ts";
 import type { WeatherSnapshot } from "./weather-resource.ts";
@@ -27,7 +27,7 @@ export function assistantTopics({ todos, events, day, weather, now = Date.now() 
   const weekEnd = saturday.toISOString().slice(0, 10);
   const dayLabel = dayName(day, today);
   const plans = todos.filter(todo => todo.date === day && memoStatus(todo) === "pending")
-    .map(todo => ({ id: todo.id, text: todo.title, category: todo.category }));
+    .map(todo => ({ id: todo.id, text: todo.title, category: todoCategory(todo) || undefined }));
   const appointments = events.filter(event => {
     // Reminders cover this calendar week (Sunday–Saturday), independently of the memo date.
     if (event.date > weekEnd) return false;

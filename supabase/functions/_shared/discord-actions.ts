@@ -1,6 +1,7 @@
 import { HttpError, type Environment } from './http.ts';
 import { validDay } from './discord-contract.ts';
 import { memoDay, memoRows, memoType, memoStatus, type Todo } from './discord-format.ts';
+import { memoCategory, resolvedMemoCategory } from './memo-category.ts';
 
 type Mode = 'check' | 'trash';
 type Item = { key: string; revision: number; title: string; category: string; planned: boolean; done: boolean };
@@ -46,7 +47,7 @@ export function actionMenu(s: Session, page = 0): ActionResult {
   return { content: `${s.day} · ${s.mode === 'check' ? '완료할 미완료 계획을 선택하세요.' : '삭제할 메모를 선택하세요.'} (${page + 1}/${pages})`, dismiss: false, components: [
     { type: 1, components: [{ type: 3, custom_id: custom('pick', s, page), placeholder: '메모 선택', min_values: 1, max_values: 1,
       options: visible.slice(page * 25, (page + 1) * 25).map(({ item, index, marker }) => ({
-        label: `${marker} [${item.category}] ${item.title}`.slice(0, 100), value: String(index),
+        label: `${marker} ${memoCategory(item) ? `[${memoCategory(item)}] ` : ''}${item.title}`.slice(0, 100), value: String(index),
         description: item.planned ? (item.done ? '완료한 계획' : '미완료 계획') : '수행 기록',
       })),
     }] }, { type: 1, components: navigation },
@@ -64,10 +65,11 @@ export function createDiscordActions(env: Environment, db: Database, flush: (own
     };
     if (request.kind === 'open') {
       const { entries, categories } = await rpc('records', { p_day: request.day }) as { entries: { key: string; revision: number; value: Todo & { categoryVersion?: string } }[]; categories: Record<string, string> };
+      const catalog = new Map(Object.entries(categories));
       const records = new Map(entries.map(entry => [entry.key, entry]));
       const rows = memoRows(entries.map(entry => ({ ...entry.value, id: entry.key })).filter(todo => request.mode !== 'check' || memoStatus(todo) === 'pending'));
       const items = rows.map(({ todo }) => ({ key: todo.id, revision: records.get(todo.id)!.revision, title: todo.title,
-        category: todo.category && categories[todo.category] === (todo.categoryVersion ?? 'legacy') ? todo.category : '미분류',
+        category: resolvedMemoCategory(todo, catalog),
         planned: memoType(todo) === 'planned', done: todo.done }));
       if (!items.length) return { content: `${request.day}에 ${request.mode === 'check' ? '완료할 미완료 계획이' : '삭제할 메모가'} 없습니다.`, components: [], dismiss: true };
       const session: Session = { id: crypto.randomUUID(), mode: request.mode, day: request.day, items };
@@ -85,7 +87,7 @@ export function createDiscordActions(env: Environment, db: Database, flush: (own
     if (!item || (session.mode === 'check' && (!item.planned || item.done))) return invalid();
     if (request.kind === 'pick' && session.mode === 'trash') {
       await apply('select');
-      return { content: `${session.day}\n[${escaped(item.category)}] ${escaped(item.title)}\n\n이 메모를 서사시와 디스코드 목록에서 삭제할까요?`, dismiss: false, components: [
+      return { content: `${session.day}\n${memoCategory(item) ? `[${escaped(memoCategory(item))}] ` : ''}${escaped(item.title)}\n\n이 메모를 서사시와 디스코드 목록에서 삭제할까요?`, dismiss: false, components: [
         { type: 1, components: [button('삭제', custom('trash', session, request.index), 4), button('취소', custom('cancel', session))] },
       ] };
     }

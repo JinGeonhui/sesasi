@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "./icons";
-import { todoCategory, uncategorized, type Todo } from "./data";
+import { todoCategory, type Todo } from "./data";
 
 type Props = {
   categories: string[];
@@ -61,9 +61,9 @@ export default function CategoryManager({ categories, todos, onAdd, onDelete, on
       const count = counts.get(category) ?? 0;
       return <li key={category}>
         <div><strong>{category}</strong><small>메모 {count}개</small></div>
-        {category !== uncategorized && pending !== category && <button className="db-text-action" aria-label={`${category} 삭제`} onClick={() => { setPending(category); setError(""); }}>삭제</button>}
+        {pending !== category && <button className="db-text-action" aria-label={`${category} 삭제`} onClick={() => { setPending(category); setError(""); }}>삭제</button>}
         {pending === category && <div className="db-category-confirm">
-          <p>{count ? `삭제하면 메모 ${count}개가 미분류로 이동해요.` : "비어 있는 카테고리를 삭제할까요?"}</p>
+          <p>{count ? `메모 ${count}개는 유지되고 카테고리 표시만 없어져요.` : "비어 있는 카테고리를 삭제할까요?"}</p>
           <button onClick={() => setPending(null)}>취소</button><button className="db-danger" onClick={() => remove(category)}>삭제하기</button>
         </div>}
       </li>;

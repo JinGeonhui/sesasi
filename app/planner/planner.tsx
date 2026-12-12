@@ -3,11 +3,12 @@
 import Link from "next/link";
 import CategoryManager from "./category-manager";
 import { addCategory, deleteCategory, loadPlanner, saveEntry, type PlannerSnapshot } from "./planner-store";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Calendar, { weekdays } from "./calendar";
-import { compareTodos, todoCategory, uncategorized, type Todo, dateKey, formatDay, kindNames, localDate, onDay, shift, type Entry, type Kind } from "./data";
+import { compareTodos, todoCategory, type Todo, dateKey, formatDay, kindNames, localDate, onDay, shift, type Entry, type Kind } from "./data";
 import { EventAgenda, TodoList, TodosView } from "./entry-lists";
 import EntryEditor from "./entry-editor";
+import { compareWorkNotes } from '../../supabase/functions/_shared/note-graph';
 import WorkNotesView from './work-notes-view';
 import WeatherCard from "./weather";
 import PlannerNavigation from "./navigation";
@@ -16,6 +17,8 @@ import { DiscordMemoStatus } from "./discord-sync";
 import DeleteMemoDialog from "./delete-memo-dialog";
 import { memoStatus } from "./discord-format";
 import MonthlyReview from "./monthly-review";
+import { useCharacterPreference } from './character-preference';
+import { characterThemes } from './character-themes';
 import HomeAssistant from "./home-assistant";
 import { HomeWeatherProvider } from "./home-weather";
 import "./home-lobby.css";
@@ -34,6 +37,7 @@ function WeekPicker({ day, today, onSelect }: { day: string; today: string; onSe
 }
 
 export default function Planner({ tab }: { tab: Tab }) {
+  const character = useCharacterPreference();
   const [today, setToday] = useState("");
   const [selectedDay, setDay] = useState("");
   const day = selectedDay || today;
@@ -64,10 +68,11 @@ export default function Planner({ tab }: { tab: Tab }) {
     const visible = () => { if (document.visibilityState === "visible") load(); };
     load();
     const timer = setInterval(() => { updateDay(); visible(); }, 30000);
+    window.addEventListener("sesasi-planner-change", load);
     window.addEventListener("focus", load);
     window.addEventListener("online", load);
     document.addEventListener("visibilitychange", visible);
-    return () => { alive = false; ++sequenceRef.current; clearInterval(timer); window.removeEventListener("focus", load); window.removeEventListener("online", load); document.removeEventListener("visibilitychange", visible); };
+    return () => { alive = false; ++sequenceRef.current; clearInterval(timer); window.removeEventListener("sesasi-planner-change", load); window.removeEventListener("focus", load); window.removeEventListener("online", load); document.removeEventListener("visibilitychange", visible); };
   }, []);
 
   async function mutate(operation: (current: PlannerSnapshot) => Promise<unknown>) {
@@ -89,14 +94,14 @@ export default function Planner({ tab }: { tab: Tab }) {
   }
   const events = entries.filter(e => e.kind === "event").sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const todos = entries.filter(e => e.kind === "todo").sort(compareTodos);
-  const notes = entries.filter(e => e.kind === "note").sort((a,b) => b.date.localeCompare(a.date));
+  const notes = entries.filter(e => e.kind === "note").sort(compareWorkNotes);
   const pickedEvents = events.filter(e => onDay(e, day));
   const longEvents = events.filter(e => e.end > e.date);
   const addKind = tab === "history" || tab === "overview" || tab === "categories" || tab === "monthly" ? null : tab;
   const edit = (entry: Entry) => setEditor({ kind: entry.kind, entry });
   const todoActions = { edit, toggle, insert: (after: Todo) => setEditor({ kind: "todo", after }),
     remove: (todo: Todo) => { if (snapshot && !savingRef.current) setDeleting({ todo, snapshot }); } };
-  const categories = [...catalog.keys()].sort((a,b) => a.localeCompare(b, "ko")).concat(uncategorized);
+  const categories = [...catalog.keys()].sort((a,b) => a.localeCompare(b, "ko"));
 
   const selectedCategory = tab === "todo" && categoryFilter && categories.includes(categoryFilter) ? categoryFilter : null;
   const categoryControls = { categories, selected: selectedCategory, onSelect: setCategoryFilter };
@@ -105,7 +110,11 @@ export default function Planner({ tab }: { tab: Tab }) {
   const dayTodos = todos.filter(e => e.date === day);
   const heading = overview && day ? day.replaceAll("-", ".") : tabs[tab];
 
-  return <div className={overview ? "daybook daybook-home" : "daybook"}>
+  // Bind the home palette to the same snapshot that renders its model, including
+  // during Fast Refresh and navigation through a retained parent layout.
+  return <div className={overview ? `daybook daybook-home${character.selection.enabled && character.ready ? "" : " daybook-home-compact"}` : "daybook"}
+    data-character={overview && character.selection.enabled ? character.selection.character : undefined}
+    data-theme={character.selection.character} style={characterThemes[character.selection.character] as CSSProperties}>
     <PlannerNavigation active={history || tab === "categories" ? "settings" : "home"}/>
     <main className="db-main">
       <header className="db-heading">
@@ -122,6 +131,7 @@ export default function Planner({ tab }: { tab: Tab }) {
         {addKind && <button className="db-primary" disabled={!day || !snapshot || saving} onClick={() => setEditor({ kind: addKind })}>{kindNames[addKind]} 추가</button>}
       </header>
       {error && <div className="db-error" role="alert">{error} <button onClick={() => void reload().catch(err => setError(err.message))}>다시 불러오기</button></div>}
+      {overview && character.error && <div className="db-error" role="alert">{character.error} <Link href="/planner/settings/character/">캐릭터 다시 선택</Link></div>}
       {saving && <p role="status">서버에 저장 중…</p>}
       {!day || !snapshot ? <p role="status">서버에서 기록을 불러오는 중…</p> : <>
         {(overview || history) && <div className={overview ? "db-overview" : "db-history"}>
@@ -143,7 +153,7 @@ export default function Planner({ tab }: { tab: Tab }) {
             </div><TodoList items={dayTodos} itemName="메모" compact {...todoActions}/><DiscordMemoStatus/></section>
           </div>
           {overview && <HomeWeatherProvider>
-          <HomeAssistant key={day} todos={dayTodos} events={events} day={day}/>
+          <HomeAssistant character={character.selection.enabled && character.ready ? character.selection.character : "off"} key={`${day}-${character.selection.character}-${character.selection.enabled}`} todos={dayTodos} events={events} day={day}/>
           <aside className="db-context" aria-label="날씨 정보">
             <WeatherCard/>
           </aside>

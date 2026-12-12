@@ -1,6 +1,6 @@
+import { memoCategory } from './memo-category.ts';
 export type MemoType = "planned" | "recorded";
 export type Todo = { id: string; kind: "todo"; date: string; title: string; done: boolean; category?: string; order?: string; createdOn?: string; memoType?: MemoType };
-const todoCategory = (todo: Todo) => todo.category?.trim() || "미분류";
 function compareTodos(a: Todo, b: Todo) {
   const left = a.order ?? `0-${a.id}`, right = b.order ?? `0-${b.id}`;
   return a.date.localeCompare(b.date) || (left < right ? -1 : left > right ? 1 : 0);
@@ -58,7 +58,8 @@ export function discordLines(day: string, todos: Todo[]) {
   const pending = rows.filter(row => row.status === "pending");
   const recorded = rows.filter(row => row.status !== "pending");
   const line = ({ todo, marker, status }: (typeof rows)[number]) => {
-    const text = `[${plain(todoCategory(todo))}] ${plain(todo.title)}`;
+    const category = memoCategory(todo);
+    const text = `${category ? `[${plain(category)}] ` : ''}${plain(todo.title)}`;
     if (status === "completed") return `- ~~${text}~~`;
     return `${marker} ${text}`;
   };

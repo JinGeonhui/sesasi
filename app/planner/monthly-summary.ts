@@ -62,6 +62,7 @@ export function monthlySummary(entries: Entry[], month: string) {
   const groups = new Map<string, Todo[]>();
   for (const memo of memos) {
     const category = todoCategory(memo);
+    if (!category) continue;
     groups.set(category, [...(groups.get(category) ?? []), memo]);
   }
   const categories = [...groups].map(([name, items]) => summarizeCategory(name, items))

@@ -14,10 +14,7 @@ export function isPlannerEntry(value: unknown): value is Entry {
     && "kind" in value && ["event", "todo", "note"].includes(String(value.kind)));
 }
 
-export const uncategorized = "미분류";
-export function todoCategory(todo: Todo) {
-  return todo.category?.trim() || uncategorized;
-}
+export { memoCategory as todoCategory } from '../../supabase/functions/_shared/memo-category.ts';
 export const todoOrder = (todo: Todo) => todo.order ?? `0-${todo.id}`;
 
 // An inserted row sorts immediately after its anchor, ahead of older insertions.

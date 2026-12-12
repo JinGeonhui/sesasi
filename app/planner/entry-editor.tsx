@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { dateKey, localDate, shift, kindNames, newTodoOrder, todoOrder, todoCategory, uncategorized, type Todo, type Entry, type Kind } from "./data";
+import { dateKey, localDate, shift, kindNames, newTodoOrder, todoOrder, todoCategory, type Todo, type Entry, type Kind } from "./data";
 import { Icon } from "./icons";
 import { memoCreatedOn, memoDay, memoType, type MemoType } from "./discord-format";
 import WorkNoteEditor from './work-note-editor';
@@ -30,7 +30,7 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
   const [chosenMemoType, setChosenMemoType] = useState<MemoType | null>(todo?.memoType ?? null);
   const createdOn = todo ? memoCreatedOn(todo) : memoDay();
   const effectiveMemoType = chosenMemoType ?? memoType({ date, createdOn });
-  const [category, setCategory] = useState<string | null>(sourceTodo ? todoCategory(sourceTodo) : selectedCategory ?? uncategorized);
+  const [category, setCategory] = useState<string | null>(sourceTodo ? todoCategory(sourceTodo) : selectedCategory ?? "");
   const [allDay, setAllDay] = useState(!event?.time);
   const multiDay = longTerm && kind === "event" && !entry;
   const minEnd = (start: string) => multiDay && start ? dateKey(shift(localDate(start), 1)) : start;
@@ -75,11 +75,11 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
       }
       case "todo": {
         const name = category ?? field("customCategory");
-        if (!name) { setError("새 카테고리 이름을 입력해 주세요."); return; }
+        if (category === null && !name) { setError("새 카테고리 이름을 입력해 주세요."); return; }
         commit({
         ...base, kind, date, done: effectiveMemoType === "planned" && todo && memoType(todo) === "planned" ? todo.done : false,
         memoType: effectiveMemoType,
-        category: name,
+        category: name || undefined,
         order: todo ? todoOrder(todo) : newTodoOrder(base.id, after),
         inserted: todo?.inserted ?? Boolean(after),
         createdOn,
@@ -112,11 +112,12 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
         <p className="db-field-hint">날짜에 따라 기본 선택돼요. 새벽에 적는 오늘의 할 일은 ‘계획’을 선택해 주세요.</p>
       </fieldset>}
       {kind === "todo" && <fieldset className="db-category-field">
-        <legend>카테고리</legend>
+        <legend>카테고리 (선택)</legend>
         <div className="db-category-options">
-          {categories.map(name => <button type="button" key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
-          <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)}>직접 입력</button>
+          {categories.map(name => <button type="button" key={name} aria-pressed={category === name} onClick={() => setCategory(category === name ? "" : name)}>{name}</button>)}
+          <button type="button" aria-pressed={category === null} onClick={() => setCategory(category === null ? "" : null)}>직접 입력</button>
         </div>
+        <p className="db-field-hint">선택한 항목을 다시 누르면 해제돼요. 선택하지 않아도 저장할 수 있어요.</p>
         {category === null && <label>새 카테고리 이름<input name="customCategory" required maxLength={40} placeholder="예: 운동"/></label>}
       </fieldset>}
       {kind === "note" && <label>메모 내용<textarea name="body" rows={6} maxLength={20000} defaultValue={entry?.kind === "note" ? entry.body : ""} placeholder="작업 과정이나 기억할 내용을 남겨 보세요."/></label>}

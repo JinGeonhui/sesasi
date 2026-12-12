@@ -22,6 +22,22 @@ function setup(text = content) {
 const entry = (snapshot, i = 0) => snapshot.records.find(row => row.key === snapshot.state.rows[i].id);
 const memoConflict = fn => assert.throws(fn, error => error.code === 'MEMO_CONFLICT');
 
+test('memos without categories round trip, and legacy labels do not create categories or duplicate records', () => {
+  const text = '# 2026.11.18\n1. 이름표 없는 계획\n- ~~완료한 계획~~\n- 수행 기록';
+  const snapshot = setup(text);
+  assert.equal(snapshot.records.filter(row => row.collection === 'categories').length, 0);
+  assert.deepEqual(discordLines('2026-11-18', snapshot.records.map(row => row.value)),
+    ['1. 이름표 없는 계획', '', '- ~~완료한 계획~~', '- 수행 기록']);
+  const legacy = setup('# 2026.11.18\n1. [미분류] 기존 계획');
+  legacy.state.rows[0].input.category = '미분류';
+  entry(legacy).value.category = '미분류';
+  const next = apply(legacy, prepareImport(legacy, parseDiscordMemo('# 2026.11.18\n1. 수정한 계획'), source, created, later));
+  assert.equal(next.state.rows[0].id, legacy.state.rows[0].id);
+  assert.equal(entry(next).value.title, '수정한 계획');
+  assert.equal(next.records.filter(row => row.collection === 'entries').length, 1);
+  assert.equal(next.records.filter(row => row.collection === 'categories').length, 0);
+});
+
 test('date/list/strike syntax is parsed; arrows, commas and all body punctuation stay plain text', () => {
   const rows = parseDiscordMemo(content);
   assert.deepEqual(rows.map(row => [row.memoType, row.done]), [['planned', true], ['recorded', false], ['planned', false]]);

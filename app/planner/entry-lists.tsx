@@ -9,7 +9,7 @@ export function TodoList({ items, compact, itemName = "할 일", edit, insert, t
   if (itemName === "메모") return <ul className="db-list db-todos">{rows.map(({ todo, marker, status }) =>
     <li key={todo.id} className="db-memo-row">
       <span className="db-memo-marker">{marker}</span>
-      <span className="db-category-label">{status === "completed" ? <s>[{todoCategory(todo)}]</s> : <>[{todoCategory(todo)}]</>}</span>
+      {todoCategory(todo) && <span className="db-category-label">{status === "completed" ? <s>[{todoCategory(todo)}]</s> : <>[{todoCategory(todo)}]</>}</span>}
       <button className="db-entry" onClick={() => edit(todo)}>
         <strong className={status === "completed" ? "done" : ""}>{status === "completed" ? <s>{todo.title}</s> : todo.title}</strong>
       </button>
@@ -24,7 +24,7 @@ export function TodoList({ items, compact, itemName = "할 일", edit, insert, t
       {status !== "recorded" ? <input type="checkbox" checked={todo.done} aria-label={`${todo.title} 완료`} onChange={() => toggle(todo)}/> : <span className="db-todo-check-space" aria-hidden="true"/>}
       <button className="db-entry" onClick={() => edit(todo)}>
         <strong><span className="db-memo-marker">{marker} </span><span className={status === "completed" ? "done" : ""}>{status === "completed" ? <s>{todo.title}</s> : todo.title}</span></strong>
-        <span className="db-todo-meta"><span className="db-category-label">{status === "completed" ? <s>[{todoCategory(todo)}]</s> : <>[{todoCategory(todo)}]</>}</span>
+        <span className="db-todo-meta">{todoCategory(todo) && <span className="db-category-label">{status === "completed" ? <s>[{todoCategory(todo)}]</s> : <>[{todoCategory(todo)}]</>}</span>}
           {(!compact || todo.inserted) && <small>{[!compact && todo.date, todo.inserted && "끼워 넣은 할 일"].filter(Boolean).join(" · ")}</small>}
         </span>
       </button>
@@ -62,7 +62,7 @@ export function TodosView({ items, categories, selected, onSelect, ...actions }:
       </select></label>
     </div>
     {grouped && shown.length > 0 ? groups.map(cat => <section className="db-todo-group" key={cat}>
-      <h2>{cat}</h2><TodoList items={shown.filter(t => todoCategory(t) === cat)} {...actions}/>
+      {cat && <h2>{cat}</h2>}<TodoList items={shown.filter(t => todoCategory(t) === cat)} {...actions}/>
     </section>) : <TodoList items={shown} {...actions}/>}
   </section>;
 }

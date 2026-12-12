@@ -10,7 +10,7 @@ export function memoModal(now: number) {
       type: 4, custom_id: 'date', style: 1, required: true, min_length: 10, max_length: 10,
       value: memoDay(new Date(now)).replaceAll('-', '.'),
     } },
-    { type: 18, label: '추가할 메모', description: '한 줄에 하나씩: 1. 계획 / - 수행 기록 / - ~~완료한 계획~~', component: {
+    { type: 18, label: '추가할 메모', description: '한 줄에 하나씩: 1. 계획 / - 수행 기록 / - ~~완료한 계획~~ · [카테고리]는 선택', component: {
       type: 4, custom_id: 'memos', style: 2, required: true, max_length: 3980,
       placeholder: '- [일상] finder 정리\n1. [작업] 내일 할 일',
     } },

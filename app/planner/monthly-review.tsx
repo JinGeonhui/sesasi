@@ -9,7 +9,7 @@ const count = (value: number) => value.toLocaleString("ko-KR");
 const won = (value: number) => `${count(value)}원`;
 
 function MemoText({ memo }: { memo: Todo }) {
-  return <span className={memoStatus(memo) === "completed" ? "db-review-completed" : undefined}>- <span className="db-review-tag">[{todoCategory(memo)}]</span> {memo.title}</span>;
+  return <span className={memoStatus(memo) === "completed" ? "db-review-completed" : undefined}>- {todoCategory(memo) && <><span className="db-review-tag">[{todoCategory(memo)}]</span> </>}{memo.title}</span>;
 }
 
 function Progress({ value, total, label }: { value: number; total: number; label: string }) {
@@ -25,7 +25,7 @@ export default function MonthlyReview({ entries, edit }: { entries: Entry[]; edi
   const [spendingCategory, setSpendingCategory] = useState("");
   const [workCategory, setWorkCategory] = useState("");
   const summary = useMemo(() => monthlySummary(entries, month), [entries, month]);
-  const availableCategories = [...new Set(entries.flatMap(entry => entry.kind === "todo" ? [todoCategory(entry)] : []))].sort((a, b) => a.localeCompare(b, "ko"));
+  const availableCategories = [...new Set(entries.flatMap(entry => entry.kind === "todo" && todoCategory(entry) ? [todoCategory(entry)] : []))].sort((a, b) => a.localeCompare(b, "ko"));
   const selectedSpending = availableCategories.includes(spendingCategory) ? spendingCategory : "";
   const selectedWork = availableCategories.includes(workCategory) ? workCategory : "";
   const spending = summarizeSpending(summary.memos.filter(memo => (selectedSpending ? [selectedSpending] : spendingCategories).includes(todoCategory(memo))));
@@ -61,7 +61,7 @@ export default function MonthlyReview({ entries, edit }: { entries: Entry[]; edi
         <div className="db-review-category-heading"><h3>{category.name}</h3><span><strong>{count(category.performed)}</strong> / {count(category.total)}개 <b>{Math.round(category.performed / category.total * 100)}%</b></span></div>
         <Progress value={category.performed} total={category.total} label={`${category.name} 한 일 비율`}/>
         <p className="db-review-caption">완료한 계획 {count(category.completed)} · 수행 기록 {count(category.recorded)} · 남은 계획 {count(category.pending)}</p>
-      </article>)}</div> : <p className="db-review-empty">이 달의 메모를 남기면 카테고리별로 얼마나 했는지 보여 드려요.</p>}
+      </article>)}</div> : <p className="db-review-empty">카테고리를 지정한 메모가 있으면 여기에 모아 보여 드려요.</p>}
     </section>
 
     <div className="db-review-focus">
