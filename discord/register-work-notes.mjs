@@ -3,19 +3,19 @@ import { REST, Routes } from 'discord.js';
 
 // Intentionally separate from register-command.mjs and the daily memo bot.
 const TARGET_CHANNEL = '1336524631124869182';
-const YURI_APPLICATION = '1579514102441844897';
+const WORK_NOTES_APPLICATION = '1579514102441844897';
 async function main() {
   const token = process.env.DISCORD_NOTES_BOT_TOKEN;
   const guild = process.env.DISCORD_GUILD_ID;
   const channel = process.env.DISCORD_NOTES_CHANNEL_ID;
   const application = process.env.DISCORD_NOTES_APPLICATION_ID;
-  if (!token || !/^\d{17,20}$/.test(guild ?? '') || channel !== TARGET_CHANNEL || application !== YURI_APPLICATION) throw Error('Check the dedicated Yuri settings');
+  if (!token || !/^\d{17,20}$/.test(guild ?? '') || channel !== TARGET_CHANNEL || application !== WORK_NOTES_APPLICATION) throw Error('Check the dedicated Levi settings');
   const rest = new REST({ version: '10' }).setToken(token);
   const app = await rest.get(Routes.currentApplication());
-  if (app.id !== YURI_APPLICATION || !/^[a-f\d]{64}$/i.test(app.verify_key)) throw Error('The token is not for Yuri');
+  if (app.id !== WORK_NOTES_APPLICATION || !/^[a-f\d]{64}$/i.test(app.verify_key)) throw Error('The token is not for Levi');
   if (process.argv.includes('--prepare')) {
     writeFileSync('.env.discord-notes-command.local', `DISCORD_NOTES_APPLICATION_ID=${app.id}\nDISCORD_NOTES_APPLICATION_PUBLIC_KEY=${app.verify_key}\n`, { mode: 0o600 });
-    console.log('Saved Yuri verification settings.'); return;
+    console.log('Saved Jyoan verification settings.'); return;
   }
   if (process.argv.includes('--invite')) {
     // No server-wide elevated permissions. Grant only the target channel later.
@@ -32,7 +32,7 @@ async function main() {
   if (process.argv.includes('--avatar')) {
     const bytes = readFileSync(new URL('./assets/work-notes-avatar.png',import.meta.url));
     await rest.patch(Routes.user('@me'), {body:{avatar:`data:image/png;base64,${bytes.toString('base64')}`}});
-    console.log('Saved Yuri avatar.'); return;
+    console.log('Saved Jyoan avatar.'); return;
   }
   if (!process.argv.includes('--register')) throw Error('Use --prepare, --invite, --check, --avatar or --register');
   const origin = new URL(process.env.SUPABASE_URL);
@@ -50,4 +50,4 @@ async function main() {
   const updated = await rest.get(Routes.currentApplication());
   console.log(JSON.stringify({bot:own.username,channel:target.name,commands,endpointVerified:updated.interactions_endpoint_url===endpoint}));
 }
-main().catch(error=>{console.error(`Yuri setup failed (${Number.isInteger(error.status)?error.status:'check dedicated bot settings'}).`);process.exitCode=1;});
+main().catch(error=>{console.error(`Jyoan setup failed (${Number.isInteger(error.status)?error.status:'check dedicated bot settings'}).`);process.exitCode=1;});

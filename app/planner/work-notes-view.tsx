@@ -67,7 +67,7 @@ export default function WorkNotesView({ notes: supplied, edit }: { notes: WorkNo
     {thread && <div className="wn-thread-toolbar"><div><strong>{thread.name}</strong><button disabled={busy} onClick={() => setThreadEditor({ id: thread.id, name: thread.name })}>이름 변경</button><button className="wn-danger" disabled={busy} onClick={() => setThreadRemoval({ id: thread.id, name: thread.name, count: thread.members.length })}>스레드 삭제</button></div><div className="wn-view-switch" aria-label="보기 방식"><button aria-pressed={view === 'list'} onClick={() => setView('list')}>목록</button><button aria-pressed={view === 'board'} onClick={() => setView('board')}>연결 보드</button></div></div>}
     {notice && <p role="status">{notice}</p>}
     {error && <p className="db-error" role="alert">{error}</p>}
-    {data && !data.configured && <p role="status">유리 봇 연결을 준비 중입니다.</p>}
+    {data && !data.configured && <p role="status">죠안 봇 연결을 준비 중입니다.</p>}
     {data?.status.filter(s => s.deleted && s.pending).map(s => <div key={s.id}>삭제 반영 대기{pendingView(s.id, s.error)}</div>)}
     {shown.length ? <>{view === 'board' && thread && graph ? <NoteBoard notes={shown} thread={thread} graph={graph} busy={busy} change={change} edit={note => { setRelations(note.id); setTarget(''); }}/>
       : <NoteMasonry>{shown.map(note => <li key={note.id} className="wn-card">
