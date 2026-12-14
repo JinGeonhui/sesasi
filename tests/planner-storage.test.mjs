@@ -38,6 +38,21 @@ function fixture(values = {}) {
   return storage;
 }
 const memo = { id: 'memo1', kind: 'todo', date: '2026-11-19', title: 'preserved memo', done: false, category: '업무' };
+test('paid-by-other choice survives saving, plan completion and category deletion, and can be cleared', async () => {
+  fixture();
+  const plan = { ...memo, title: '상품 50만원', memoType: 'planned', paidByOther: true };
+  await saveEntry(plan, false, false, await loadPlanner());
+  const saved = await loadPlanner();
+  assert.equal(saved.entries[0].paidByOther, true);
+  await saveEntry({ ...saved.entries[0], done: true }, false, false, saved);
+  await deleteCategory('업무', await loadPlanner());
+  const updated = await loadPlanner();
+  const entry = updated.entries[0];
+  assert.deepEqual([entry.title, entry.done, entry.category, entry.paidByOther], [plan.title, true, undefined, true]);
+  await saveEntry({ ...entry, paidByOther: undefined }, false, false, updated);
+  assert.equal((await loadPlanner()).entries[0].paidByOther, undefined);
+});
+
 test('retired routes do not block memo loading and remain untouched in account storage', async () => {
   const retired = { id: 'retired', kind: 'route', title: '이전 노선', mode: '버스', from: 'A', to: 'B' };
   fixture({ 'sesasi.planner.v1.memo1': JSON.stringify(memo), 'sesasi.planner.v1.retired': JSON.stringify(retired) });

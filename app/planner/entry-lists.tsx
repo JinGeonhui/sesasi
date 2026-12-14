@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { eventHours, todoCategory, type CalendarEvent, type Todo } from "./data";
 import { memoRows, memoStatus } from "./discord-format";
+import { memoAmount } from "./monthly-summary";
+
+function PaidByOtherLabel({ todo }: { todo: Todo }) {
+  return todo.paidByOther && memoAmount(todo.title) !== null ? <small>대신 계산</small> : null;
+}
 
 type TodoActions = { edit: (todo: Todo) => void; insert: (todo: Todo) => void; toggle: (todo: Todo) => void; remove: (todo: Todo) => void };
 export function TodoList({ items, compact, itemName = "할 일", edit, insert, toggle, remove }: TodoActions & { items: Todo[]; compact?: boolean; itemName?: string }) {
@@ -12,6 +17,7 @@ export function TodoList({ items, compact, itemName = "할 일", edit, insert, t
       {todoCategory(todo) && <span className="db-category-label">{status === "completed" ? <s>[{todoCategory(todo)}]</s> : <>[{todoCategory(todo)}]</>}</span>}
       <button className="db-entry" onClick={() => edit(todo)}>
         <strong className={status === "completed" ? "done" : ""}>{status === "completed" ? <s>{todo.title}</s> : todo.title}</strong>
+        <PaidByOtherLabel todo={todo}/>
       </button>
       {status !== "recorded" ? <label className="db-memo-complete">
         <input type="checkbox" checked={todo.done} aria-label={`${todo.title} 완료`} onChange={() => toggle(todo)}/>
@@ -26,6 +32,7 @@ export function TodoList({ items, compact, itemName = "할 일", edit, insert, t
         <strong><span className="db-memo-marker">{marker} </span><span className={status === "completed" ? "done" : ""}>{status === "completed" ? <s>{todo.title}</s> : todo.title}</span></strong>
         <span className="db-todo-meta">{todoCategory(todo) && <span className="db-category-label">{status === "completed" ? <s>[{todoCategory(todo)}]</s> : <>[{todoCategory(todo)}]</>}</span>}
           {(!compact || todo.inserted) && <small>{[!compact && todo.date, todo.inserted && "끼워 넣은 할 일"].filter(Boolean).join(" · ")}</small>}
+          <PaidByOtherLabel todo={todo}/>
         </span>
       </button>
       <button className="db-insert-action" aria-label={`${todo.title} 아래에 ${itemName} 추가`} onClick={() => insert(todo)}>아래에 추가</button>

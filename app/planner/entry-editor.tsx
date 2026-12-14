@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { dateKey, localDate, shift, kindNames, newTodoOrder, todoOrder, todoCategory, type Todo, type Entry, type Kind } from "./data";
 import { Icon } from "./icons";
 import { memoCreatedOn, memoDay, memoType, type MemoType } from "./discord-format";
+import { memoAmount } from "./monthly-summary";
 import WorkNoteEditor from './work-note-editor';
 
 type Props = {
@@ -27,6 +28,9 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
   const event = entry?.kind === "event" ? entry : undefined;
   const todo = entry?.kind === "todo" ? entry : undefined;
   const sourceTodo = todo ?? after;
+  const [titleInput, setTitleInput] = useState(entry?.title ?? "");
+  const hasAmount = kind === "todo" && memoAmount(titleInput) !== null;
+  const [paidByOther, setPaidByOther] = useState(todo?.paidByOther ?? false);
   const [chosenMemoType, setChosenMemoType] = useState<MemoType | null>(todo?.memoType ?? null);
   const createdOn = todo ? memoCreatedOn(todo) : memoDay();
   const effectiveMemoType = chosenMemoType ?? memoType({ date, createdOn });
@@ -59,7 +63,7 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const field = (name: string) => String(data.get(name) ?? "").trim();
-    const title = field("title");
+    const title = titleInput.trim();
     if (!title) { setError("제목을 입력해 주세요."); return; }
     const base = { id: entry?.id ?? crypto.randomUUID(), title };
     switch (kind) {
@@ -79,6 +83,7 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
         commit({
         ...base, kind, date, done: effectiveMemoType === "planned" && todo && memoType(todo) === "planned" ? todo.done : false,
         memoType: effectiveMemoType,
+        paidByOther: hasAmount && paidByOther ? true : undefined,
         category: name || undefined,
         order: todo ? todoOrder(todo) : newTodoOrder(base.id, after),
         inserted: todo?.inserted ?? Boolean(after),
@@ -94,14 +99,18 @@ function PlannerEntryEditor({ kind, kindLabel, day, longTerm, entry, after, cate
     <header><h2 id="db-editor-name">{kindLabel ?? kindNames[kind]} {entry ? "수정" : after ? "끼워 넣기" : "추가"}</h2><button aria-label="닫기" onClick={onClose} disabled={busy}><Icon name="close"/></button></header>
     <form onSubmit={submit}><fieldset disabled={busy} className="db-saving-fields">
       {after && <p className="db-field-hint">‘{after.title}’ 다음에 추가해요.</p>}
-      <label>제목<input name="title" required maxLength={120} autoFocus defaultValue={entry?.title} placeholder="제목 입력"/></label>
+      <label>제목<input name="title" required maxLength={120} autoFocus value={titleInput} onChange={e => setTitleInput(e.target.value)} placeholder="제목 입력"/></label>
       <div className="db-fields"><label>{kind === "event" ? "시작일" : "날짜"}<input type="date" required readOnly={Boolean(after)} value={date} onChange={e => { setDate(e.target.value); if (end === date || end < minEnd(e.target.value)) setEnd(minEnd(e.target.value)); }}/></label>
         {kind === "event" && <label>종료일<input type="date" required value={end} min={minEnd(date)} onChange={e => setEnd(e.target.value)}/></label>}</div>
       {kind === "event" && <>
-        <label className="db-all-day"><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)}/>하루 종일</label>
+        <label className="db-checkbox-field"><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)}/>하루 종일</label>
         {!allDay && <div className="db-fields"><label>시작 시간<input type="time" name="startTime" required defaultValue={event?.time || "09:00"}/></label>
           <label>종료 시간<input type="time" name="endTime" required={!event?.time || Boolean(event.endTime)} defaultValue={event?.time ? event.endTime ?? "" : "10:00"}/></label></div>}
       </>}
+      {hasAmount && <label className="db-checkbox-field">
+        <input type="checkbox" name="paidByOther" checked={paidByOther} onChange={e => setPaidByOther(e.target.checked)} aria-label="대신 계산" aria-describedby="db-paid-by-other-hint"/>
+        <span>대신 계산<small id="db-paid-by-other-hint">다른 사람이 결제한 메모는 내 소비 합계에서 제외해요.</small></span>
+      </label>}
       {kind === "todo" && <fieldset className="db-category-field">
         <legend>메모 유형</legend>
         <div className="db-category-options">

@@ -27,6 +27,7 @@ export default function MonthlyReview({ entries, edit }: { entries: Entry[]; edi
   const [workCategory, setWorkCategory] = useState("");
   const summary = useMemo(() => monthlySummary(entries, month), [entries, month]);
   const { spending } = summary;
+  const needsAmount = spending.uncounted > 0 && !spending.counted;
   const availableCategories = [...new Set(entries.flatMap(entry => entry.kind === "todo" && todoCategory(entry) ? [todoCategory(entry)] : []))].sort((a, b) => a.localeCompare(b, "ko"));
   const selectedWork = availableCategories.includes(workCategory) ? workCategory : "";
   const work = summarizeCategory("작업", summary.memos.filter(memo => (selectedWork ? [selectedWork] : workCategories).includes(todoCategory(memo))));
@@ -48,7 +49,9 @@ export default function MonthlyReview({ entries, edit }: { entries: Entry[]; edi
         : "아직 이 달에 남긴 메모가 없어요. 기록이 쌓이면 나의 한 달이 여기에 모여요."}</p>
       <div className="db-review-stats">
         <div><span>한 일</span><strong>{count(summary.performed)}<small>개</small></strong><p>완료한 계획 {count(summary.completed)} · 수행 기록 {count(summary.recorded)}</p></div>
-        <div><span>소비 합계</span><strong>{spending.count && !spending.counted ? "미집계" : won(spending.total)}</strong><p>메모 {count(spending.counted)}개 합산{spending.uncounted ? ` · ${count(spending.uncounted)}개 금액 확인` : ""}</p></div>
+        <div><span>소비 합계</span><strong>{needsAmount ? "미집계" : won(spending.total)}</strong>
+          <p>메모 {count(spending.counted)}개 합산{spending.excluded ? ` · 대신 계산 ${count(spending.excluded)}개 제외` : ""}{spending.uncounted ? ` · ${count(spending.uncounted)}개 금액 확인` : ""}</p>
+        </div>
         <div><span>한 작업</span><strong>{count(work.performed)}<small>개</small></strong><p>{selectedWork || "작업·업무"} · 남은 계획 {count(work.pending)}개</p></div>
         <div><span>활동한 날</span><strong>{summary.activeDays}<small>일 / {summary.days}일</small></strong><p>한 일을 메모로 남긴 날짜</p></div>
       </div>
@@ -67,10 +70,11 @@ export default function MonthlyReview({ entries, edit }: { entries: Entry[]; edi
     <div className="db-review-focus">
       <section className="db-review-focus-card" aria-labelledby="db-review-spending">
         <div className="db-section-head"><h2 id="db-review-spending">이달의 소비</h2><span className="db-review-caption">메모 {count(spending.count)}개</span></div>
-        <p className="db-review-focus-number">{spending.count && !spending.counted ? "금액 확인 필요" : won(spending.total)}</p>
-        <p className="db-review-caption">카테고리와 관계없이 완료한 계획과 수행 기록에 적힌 금액을 모두 더해요.</p>
+        <p className="db-review-focus-number">{needsAmount ? "금액 확인 필요" : won(spending.total)}</p>
+        <p className="db-review-caption">완료한 계획과 수행 기록에서 직접 결제한 금액만 더해요.</p>
         <details className="db-review-explainer"><summary>금액은 어떻게 계산하나요?</summary>
-          <p>12,000원, 1.2만원, ₩12,000처럼 적은 원화 금액을 모두 더해요. 한 메모에 항목별 금액과 합계를 함께 적으면 중복으로 더해져요. 환불이나 할인은 -2,000원처럼 적어 주세요. 금액을 읽을 수 없는 메모는 ‘금액 확인’으로 표시하고 합계에서 제외해요.</p>
+          <p>다른 사람이 결제했다면 메모를 눌러 ‘대신 계산’을 체크하세요. 이 메모의 모든 금액이 내역에 남고 합계에서 빠져요.</p>
+          <p>카테고리와 관계없이 12,000원, 1.2만원, ₩12,000처럼 적은 원화 금액을 더해요. 한 메모에 항목별 금액과 합계를 함께 적으면 중복으로 더해져요. 환불이나 할인은 -2,000원처럼 적어 주세요. 금액을 읽을 수 없는 메모는 ‘금액 확인’으로 표시하고 합계에서 제외해요.</p>
         </details>
         {spending.count ? <ul className="db-review-detail-list db-review-spending-list" aria-label="소비 메모">{spending.items.map(({ memo, amount, amounts }) =>
           <li key={memo.id}><button title="메모 열기" onClick={() => edit(memo)}>
@@ -78,9 +82,10 @@ export default function MonthlyReview({ entries, edit }: { entries: Entry[]; edi
               <span className="db-review-caption"><time dateTime={memo.date}>{formatDay(memo.date, { month: "long", day: "numeric" })}</time> · {memoStatus(memo) === "completed" ? "완료한 계획" : "수행 기록"}</span>
               <MemoText memo={memo}/>
             </span>
-            <strong className={amount === null ? "db-review-unparsed" : undefined}>
+            <strong className={memo.paidByOther ? "db-review-excluded" : amount === null ? "db-review-unparsed" : undefined}>
+              {memo.paidByOther && <span className="db-review-caption">대신 계산 · 합계 제외 </span>}
               {amounts.length > 1 && <span className="db-review-caption">{calculation(amounts)} = </span>}
-              {amount === null ? "금액 확인" : won(amount)}
+              {amount !== null ? won(amount) : !memo.paidByOther && "금액 확인"}
             </strong>
           </button></li>
         )}</ul> : <p className="db-review-empty">이달에 원화 금액을 적은 메모가 없어요.</p>}

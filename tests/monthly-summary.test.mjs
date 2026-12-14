@@ -90,6 +90,32 @@ test('monthly spending uses completed plans and records across all categories, i
 
   const reopened = entries.map(entry => entry.id === 'c' ? { ...entry, done: false } : entry);
   assert.equal(monthlySummary(reopened, '2026-12').spending.total, 518200);
+
+  const paidByOther = entries.map(entry => entry.id === 'a' ? { ...entry, paidByOther: true } : entry);
+  const review = monthlySummary(paidByOther, '2026-12');
+  assert.deepEqual([review.spending.total, review.spending.counted, review.spending.excluded, review.spending.uncounted], [419800, 2, 1, 0]);
+  assert.equal(review.spending.items[0].amount, 500000);
+  assert.equal(review.spending.items[0].memo, paidByOther[0]);
+  assert.equal(review.performed, 4);
+  assert.equal(review.categories.find(group => group.name === '개인').performed, 1);
+  assert.ok(review.scenes[0].items.includes(paidByOther[0]));
+  assert.equal(monthlySummary(entries, '2026-12').spending.total, 919800);
+});
+
+test('paid-by-other plans and records remain visible without contributing to totals or missing-price warnings', () => {
+  const entries = [
+    memo('a', { title: '결제 40만원, 배송 1,600원', paidByOther: true, memoType: 'planned', done: true }),
+    memo('b', { title: '환불 -2천원', paidByOther: true, category: undefined }),
+    memo('c', { title: '가격 12,34원', paidByOther: true }),
+    memo('d', { title: '예약 5천원', paidByOther: true, memoType: 'planned' }),
+    memo('e', { title: '산책 30분', paidByOther: true }),
+  ];
+  const spending = summarizeSpending(entries);
+  assert.deepEqual([spending.total, spending.count, spending.counted, spending.excluded, spending.uncounted], [0, 3, 0, 3, 0]);
+  assert.deepEqual(spending.items.map(item => item.amount), [401600, -2000, null]);
+  assert.deepEqual(spending.items[0].amounts, [400000, 1600]);
+  assert.equal(summarizeSpending([{ ...entries[0], paidByOther: false }]).total, 401600);
+  assert.equal(summarizeSpending([memo('f', { title: '엄마 카드 대신 계산 1만원' })]).total, 10000);
 });
 
 test('ordinary records do not become purchases or amount warnings', () => {

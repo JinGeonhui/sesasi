@@ -2,7 +2,7 @@ export type Kind = "event" | "todo" | "note";
 type Base = { id: string; title: string };
 export type Entry = Base & (
   | { kind: "event"; date: string; end: string; time: string; endTime?: string }
-  | { kind: "todo"; date: string; done: boolean; category?: string; categoryVersion?: string; order?: string; inserted?: boolean; createdOn?: string; memoType?: "planned" | "recorded" }
+  | { kind: "todo"; date: string; done: boolean; category?: string; categoryVersion?: string; order?: string; inserted?: boolean; createdOn?: string; memoType?: "planned" | "recorded"; paidByOther?: boolean }
   | WorkNote
 );
 

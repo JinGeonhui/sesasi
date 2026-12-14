@@ -69,8 +69,10 @@ export function summarizeSpending(memos: Todo[]) {
     const spending = memoSpending(memo.title);
     return spending ? [{ memo, ...spending }] : [];
   });
-  const counted = items.filter(item => item.amount !== null);
-  return { items, count: items.length, counted: counted.length, uncounted: items.length - counted.length,
+  const personal = items.filter(item => !item.memo.paidByOther);
+  const counted = personal.filter(item => item.amount !== null);
+  return { items, count: items.length, counted: counted.length, uncounted: personal.length - counted.length,
+    excluded: items.length - personal.length,
     total: counted.reduce((sum, item) => sum + item.amount!, 0) };
 }
 
