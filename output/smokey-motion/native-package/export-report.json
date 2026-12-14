@@ -1,0 +1,62 @@
+{
+  "version": "3.8.94",
+  "bytes": 6036769,
+  "bones": 294,
+  "slots": 100,
+  "animations": [
+    {
+      "name": "glasses_toss",
+      "duration": 4.199999809265137,
+      "timelines": 528
+    },
+    {
+      "name": "Story_norm",
+      "duration": 6,
+      "timelines": 345
+    },
+    {
+      "name": "idle",
+      "duration": 12,
+      "timelines": 354
+    }
+  ],
+  "samples": 264,
+  "meshes": [
+    {
+      "name": "toss_upper_open",
+      "vertices": 1664,
+      "triangles": 3029
+    },
+    {
+      "name": "toss_forearm_open",
+      "vertices": 1370,
+      "triangles": 2389
+    },
+    {
+      "name": "toss_upper_grip",
+      "vertices": 1664,
+      "triangles": 3029
+    },
+    {
+      "name": "toss_forearm_grip",
+      "vertices": 1370,
+      "triangles": 2389
+    },
+    {
+      "name": "toss_glasses_mesh",
+      "vertices": 30,
+      "triangles": 36
+    },
+    {
+      "name": "toss_upper_extended",
+      "vertices": 1208,
+      "triangles": 2117
+    },
+    {
+      "name": "toss_forearm_extended",
+      "vertices": 1381,
+      "triangles": 2173
+    }
+  ],
+  "skins": 1
+}

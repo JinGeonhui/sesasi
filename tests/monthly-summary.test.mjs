@@ -53,19 +53,62 @@ test('KRW amounts support commas, shorthand, currency signs, zero and refunds wi
   ]) assert.equal(memoAmount(text), expected, text);
 });
 
-test('missing or ambiguous amounts are excluded rather than guessing or double-counting a total', () => {
-  for (const title of ['3개 구입', '점심 12000', '$12.00', '정가 20,000원, 할인 5,000원', '커피 4,000원 + 점심 8,000원 = 12,000원', '12,34원', '₩12,34', '0.5원', '9007199254740992원', '1억 2,000만원', '1만 2천 300원']) {
+test('multiple explicit amounts are added in order, including refunds and repeated prices', () => {
+  for (const [text, expected] of [
+    ['결제(상품 40만원, 배송 1600원)', 401600],
+    ['커피 4,000원 + 점심 8,000원', 12000],
+    ['교통비 1,600원,1,600원', 3200],
+    ['₩12,000, 2천원 / 환불 -500원', 13500],
+    ['정가 20,000원, 할인 -5,000원', 15000],
+    ['구입 1.2만원 환불 −12,000원', 0],
+  ]) assert.equal(memoAmount(text), expected, text);
+});
+
+test('missing or malformed amounts are excluded without silently summing only part of a memo', () => {
+  for (const title of ['3개 구입', '점심 12000', '$12.00', '12,34원', '₩12,34', '0.5원', '9007199254740992원', '1억 2,000만원', '1만 2천 300원', '2천원, 12,34원', '1억 2,000만원 + 500원', '9007199254740991원 + 1원']) {
     assert.equal(memoAmount(title), null, title);
   }
 });
 
-test('spending excludes pending purchases, counts unknown amounts separately and preserves zero', () => {
+test('monthly spending uses completed plans and records across all categories, including no category', () => {
+  const day = '2026-12-14';
+  const entries = [
+    memo('a', { date: day, category: '개인', title: '결제(50만원, 카드)' }),
+    memo('b', { date: day, category: undefined, title: '식사(점심 18200원)' }),
+    memo('c', { date: day, category: '업무', title: '결제(상품 40만원, 배송 1600원)', memoType: 'planned', done: true }),
+    memo('d', { date: day, category: '업무', title: '회의 2시' }),
+    memo('e', { date: day, title: '장보기 3만원', memoType: 'planned' }),
+    memo('f', { date: '2026-11-30', title: '책 2만원' }),
+    { kind: 'note', id: 'g', date: day, title: '참고 자료 5만원', body: '' },
+    { kind: 'event', id: 'h', date: day, end: day, title: '예약 3만원', time: '' },
+  ];
+  const { spending } = monthlySummary(entries, '2026-12');
+  assert.deepEqual(spending.items.map(({ memo, amount }) => [memo.id, amount]), [['a', 500000], ['b', 18200], ['c', 401600]]);
+  assert.deepEqual(spending.items[2].amounts, [400000, 1600]);
+  assert.equal(spending.items[2].memo, entries[2]);
+  assert.deepEqual([spending.total, spending.count, spending.uncounted], [919800, 3, 0]);
+
+  const reopened = entries.map(entry => entry.id === 'c' ? { ...entry, done: false } : entry);
+  assert.equal(monthlySummary(reopened, '2026-12').spending.total, 518200);
+});
+
+test('ordinary records do not become purchases or amount warnings', () => {
+  const { spending } = monthlySummary([
+    memo('walk', { title: '산책 30분' }),
+    memo('meeting', { title: '오후 3시 회의' }),
+    memo('reading', { title: '독서' }),
+    memo('count', { title: '회원 2명, 12,000보' }),
+  ], '2026-12');
+  assert.deepEqual([spending.items, spending.count, spending.uncounted, spending.total], [[], 0, 0, 0]);
+});
+
+test('spending excludes pending purchases, flags invalid amounts separately and preserves zero', () => {
   const items = [
     memo('lunch', { title: '점심 12,000원' }),
     memo('book', { title: '책 1.5만원', memoType: 'planned', done: true }),
     memo('plan', { title: '노트북 150만원', memoType: 'planned' }),
     memo('refund', { title: '환불 -2,000원' }),
-    memo('unknown', { title: '식료품' }),
+    memo('unknown', { title: '식료품 12,34원' }),
     memo('free', { title: '쿠폰 0원' }),
   ];
   const original = structuredClone(items);

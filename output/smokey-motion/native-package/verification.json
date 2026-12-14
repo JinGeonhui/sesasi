@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checkedFrames": 264,
+  "animations": [
+    "glasses_toss",
+    "Story_norm",
+    "idle"
+  ],
+  "maxBoneError": 0.000005068606412805821,
+  "maxVertexError": 0.0001220703125,
+  "maxAlphaError": 0.0019607841968536377,
+  "draws": 19439,
+  "version": "3.8.94"
+}

@@ -40,6 +40,10 @@
 .db-review-detail-list button > span:first-child { display: grid; min-width: 0; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
 .db-review-detail-list time { color: var(--muted); font-size: 11px; }
 .db-review-detail-list strong, .db-review-detail-list button > .db-review-caption { flex: none; max-width: 45%; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.db-review-spending-list button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.db-review-spending-list time { font-size: inherit; }
+.db-review-spending-list strong { max-width: 100%; text-align: right; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.db-review-spending-list strong .db-review-caption { font-weight: 400; }
 .db-review-unparsed { color: #8e621e; }
 .daybook .db-review-empty { padding: 24px 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
 .db-review-timeline { margin-top: 24px; }

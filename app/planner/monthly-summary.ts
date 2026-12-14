@@ -13,17 +13,13 @@ export function shiftMonth(month: string, offset: number) {
   return validMonth(result) ? result : month;
 }
 
-// Read a single, explicit KRW amount for the review only. The memo remains plain
-// text; multiple amounts (prices, discounts, totals) need the author's review.
-export function memoAmount(title: string): number | null {
-  const number = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
-  const value = String.raw`${number}(?:\s*만(?:\s*${number}(?:\s*천)?)?|\s*천)?`;
-  const pattern = new RegExp(String.raw`(?<![\d.,+\-−₩￦만천억조백십])(?:[+\-−]?\s*[₩￦]\s*[+\-−]?\s*${value}(?![\d.,])(?:\s*원)?|[+\-−]?\s*${value}\s*원)`, "g");
-  const matches = [...title.matchAll(pattern)];
-  if (matches.length !== 1) return null;
-  // An unsupported compound amount must not turn into its last numeric part.
-  if (/\d[\d.,]*\s*[억조만천백십]$/.test(title.slice(0, matches[0].index).trimEnd())) return null;
-  let text = matches[0][0].replace(/[₩￦원,\s]/g, "");
+const wonNumber = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+const wonValue = String.raw`${wonNumber}(?:\s*만(?:\s*${wonNumber}(?:\s*천)?)?|\s*천)?`;
+const wonPattern = new RegExp(String.raw`(?<![\d.+\-−₩￦만천억조백십])(?<!\d,)(?:[+\-−]?\s*[₩￦]\s*[+\-−]?\s*${wonValue}(?!\d|[.,]\d)(?:\s*원)?|[+\-−]?\s*${wonValue}\s*원)`, "g");
+const wonMarker = /[₩￦]\s*[+\-−]?\s*\d|\d\s*(?:[만천백십억조]\s*)?원/;
+
+function parseWon(value: string) {
+  let text = value.replace(/[₩￦원,\s]/g, "");
   const sign = /^[-−]/.test(text) ? -1 : 1;
   text = text.replace(/^[+\-−]/, "");
   const parts = text.match(/^(\d+(?:\.\d+)?)(만|천)?(?:(\d+(?:\.\d+)?)(천)?)?$/);
@@ -33,7 +29,31 @@ export function memoAmount(title: string): number | null {
   return Number.isSafeInteger(amount) ? amount : null;
 }
 
-export const spendingCategories = ["소비", "지출"];
+// Keep each amount in source order so the review can explain the subtotal.
+function memoSpending(title: string) {
+  if (!wonMarker.test(title)) return null;
+  const amounts: number[] = [];
+  const invalid = { amounts: [], amount: null };
+  let amount = 0;
+  let end = 0;
+  for (const match of title.matchAll(wonPattern)) {
+    const before = title.slice(end, match.index);
+    // Don't silently omit malformed prices or count just the tail of a compound.
+    if (wonMarker.test(before) || /\d[\d.,]*\s*[억조만천백십]$/.test(before.trimEnd())) return invalid;
+    const price = parseWon(match[0]);
+    if (price === null || !Number.isSafeInteger(amount + price)) return invalid;
+    amount += price;
+    amounts.push(price);
+    end = match.index + match[0].length;
+  }
+  if (!amounts.length || wonMarker.test(title.slice(end))) return invalid;
+  return { amounts, amount };
+}
+
+export function memoAmount(title: string): number | null {
+  return memoSpending(title)?.amount ?? null;
+}
+
 export const workCategories = ["작업", "업무"];
 
 export function summarizeCategory(name: string, memos: Todo[]) {
@@ -44,8 +64,11 @@ export function summarizeCategory(name: string, memos: Todo[]) {
 }
 
 export function summarizeSpending(memos: Todo[]) {
-  const items = memos.filter(memo => memoStatus(memo) !== "pending")
-    .map(memo => ({ memo, amount: memoAmount(memo.title) }));
+  const items = memos.flatMap(memo => {
+    if (memoStatus(memo) === "pending") return [];
+    const spending = memoSpending(memo.title);
+    return spending ? [{ memo, ...spending }] : [];
+  });
   const counted = items.filter(item => item.amount !== null);
   return { items, count: items.length, counted: counted.length, uncounted: items.length - counted.length,
     total: counted.reduce((sum, item) => sum + item.amount!, 0) };
@@ -76,6 +99,7 @@ export function monthlySummary(entries: Entry[], month: string) {
     const date = entry.date < start ? start : entry.date;
     scenes.set(date, [...(scenes.get(date) ?? []), entry]);
   }
-  return { ...summarizeCategory("전체", memos), month, days, categories, activeDays: new Set(performed.map(memo => memo.date)).size,
+  return { ...summarizeCategory("전체", memos), month, days, categories, spending: summarizeSpending(memos),
+    activeDays: new Set(performed.map(memo => memo.date)).size,
     scenes: [...scenes].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => ({ date, items })) };
 }

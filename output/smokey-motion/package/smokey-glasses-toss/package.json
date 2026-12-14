@@ -1,0 +1,12 @@
+{
+  "name": "smokey-glasses-toss-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 serve.py",
+    "test": "node --test tests/smokey-reaction.test.mjs"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5"
+  }
+}
